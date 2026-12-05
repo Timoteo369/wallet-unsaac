@@ -1,87 +1,141 @@
-# Wallet UNSAAC — proyecto base de la Sesión 1
 
-Aplicativo de finanzas personales del curso **Desarrollo de Software II
-(IF616AIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas
-de la UNSAAC.
+# Wallet UNSAAC — Sesión 02: Primer flujo BLoC y pruebas unitarias
 
-Esta es la versión de la **Sesión 1 (lunes 9 de noviembre de 2026)**: arquitectura
-por capas, patrón BLoC con `ThemeCubit`, Material 3 y conexión preparada para
-Firebase. Los datos son de demostración y viven en memoria; la autenticación y
-Firestore se incorporan en las sesiones 3 y 5.
+Aplicación de finanzas personales desarrollada para el curso **Desarrollo de Software II (IF616BIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas de la Universidad Nacional de San Antonio Abad del Cusco (UNSAAC).
 
-## Estado verificado
+Esta versión implementa un flujo BLoC completo para consultar, registrar, eliminar y limpiar movimientos financieros. Conserva las funcionalidades desarrolladas en la sesión anterior, como la personalización del tema y la privacidad de los importes.
+
+**Autor:** Timoteo Quispe Merma
+**Código universitario:** 224874
+**Rama de desarrollo:** `sesion-02`
+
+## 1. Estado del proyecto
 
 | Verificación | Resultado |
 |---|---|
-| `flutter --version` | Flutter 3.44.9 · Dart 3.12.2 (canal estable) |
+| Flutter | 3.50.1 |
+| Dart | 3.14.0 |
+| Gradle | 9.5.0 |
+| Android Gradle Plugin | 9.3.1 |
+| Kotlin Gradle Plugin | 2.4.20 |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 13 pruebas aprobadas |
-| Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
+| `flutter test` | 53 pruebas aprobadas |
+| Pruebas de `MovementsBloc` | 9 aprobadas |
+| Compilación Android | APK de depuración generado correctamente después de la migración a Material UI |
+| Plataforma utilizada | Android, emulador Pixel 4 |
 
-> El proyecto no incluye credenciales reales de Firebase. Mientras
-> `lib/firebase_options.dart` conserve los marcadores `REEMPLAZAR_...`, la app
-> arranca en **modo local** y muestra el estado «Firebase: no configurado».
-> Esto es intencional: permite trabajar la sesión sin depender de una cuenta de
-> Firebase y evita subir credenciales al repositorio.
+La aplicación funciona en modo local utilizando un repositorio en memoria. No requiere conexión con Firebase para ejecutar las funcionalidades financieras de demostración.
 
-## Requisitos
+## 2. Funcionalidades implementadas
 
-- Flutter 3.44.9 o superior (canal estable) y Dart 3.12.2 o superior.
-- Android Studio con SDK de Android y un emulador con Google Play, o un
-  dispositivo físico con depuración USB.
+### Gestión financiera
+
+- Consulta del saldo disponible.
+- Cálculo automático de ingresos y egresos.
+- Visualización del historial de movimientos.
+- Registro de ingresos de demostración.
+- Registro de egresos de demostración.
+- Eliminación individual de movimientos.
+- Vaciado del historial con diálogo de confirmación.
+- Actualización del resumen mediante `RefreshIndicator`.
+- Visualización del estado vacío cuando no existen movimientos.
+- Manejo de errores y reintento de carga.
+
+### Personalización y privacidad
+
+- Tema claro, oscuro y automático.
+- Personalización del color principal.
+- Persistencia de las preferencias de tema.
+- Ocultamiento y visualización de importes.
+- Conservación de las funcionalidades de la sesión 1.
+
+## 3. Requisitos
+
+Para ejecutar el proyecto se necesita:
+
+- Flutter 3.50.1 y Dart 3.14.0, versiones utilizadas en las verificaciones.
+- Android SDK configurado.
+- Emulador Android o dispositivo físico.
+- Java 17 o una versión compatible con las herramientas de compilación.
 - Git.
-- Para conectar Firebase: una cuenta de Google y FlutterFire CLI.
+- Conexión a Internet para descargar las dependencias inicialmente.
 
-## Puesta en marcha
+El proyecto fue desarrollado y verificado en Arch Linux con Visual Studio Code.
+
+## 4. Instalación y ejecución
+
+Clonar el repositorio:
+
+```bash
+git clone https://github.com/Timoteo369/wallet-unsaac.git
+cd wallet-unsaac
+git switch sesion-02
+```
+
+Instalar las dependencias:
 
 ```bash
 flutter pub get
+```
+
+Verificar el código:
+
+```bash
 flutter analyze
+```
+
+Ejecutar todas las pruebas:
+
+```bash
 flutter test
+```
+
+Ejecutar específicamente las pruebas del BLoC:
+
+```bash
+flutter test test/movements_bloc_test.dart
+```
+
+Ejecutar en Android:
+
+```bash
+flutter devices
 flutter run
 ```
 
-La app abre con datos de demostración: saldo `S/ 1,274.60`, siete movimientos y
-un botón en la barra superior para alternar tema claro/oscuro.
-
-### Conectar Firebase (paso de la sesión)
-
-1. Crear el proyecto en <https://console.firebase.google.com/>.
-2. Registrar una aplicación **Android** con el `applicationId`
-   `pe.edu.unsaac.wallet_unsaac`.
-3. Instalar y ejecutar FlutterFire CLI:
+Generar un APK de depuración:
 
 ```bash
-dart pub global activate flutterfire_cli
-flutterfire configure
+flutter build apk --debug
 ```
 
-4. Seleccionar el proyecto, la plataforma `android` y confirmar. El comando
-   sobrescribe `lib/firebase_options.dart` con las credenciales reales.
-5. Volver a ejecutar `flutter run`. La tarjeta inferior debe mostrar
-   «Firebase: conectado».
+El APK generado se encuentra en:
 
-El `applicationId` se cambia en `android/app/build.gradle.kts`. Si se modifica,
-hay que registrar de nuevo la app en Firebase Console y repetir
-`flutterfire configure`.
+```text
+build/app/outputs/flutter-apk/app-debug.apk
+```
 
-## Estructura del proyecto
+## 5. Arquitectura del proyecto
+
+Se utiliza una arquitectura por capas con separación entre dominio, datos y presentación.
 
 ```text
 lib/
-├── main.dart                      # ensureInitialized → Firebase → runApp
-├── app.dart                       # providers, MaterialApp y tema
-├── firebase_options.dart          # plantilla que genera flutterfire configure
+├── main.dart
+├── app.dart
+├── firebase_options.dart
 ├── core/
 │   ├── config/
 │   │   ├── firebase_bootstrap.dart
 │   │   └── firebase_status.dart
 │   ├── theme/
-│   │   ├── app_theme.dart         # ColorScheme.fromSeed (claro/oscuro)
-│   │   ├── theme_cubit.dart       # lógica del tema
-│   │   └── theme_state.dart       # estado inmutable con Equatable
+│   │   ├── app_theme.dart
+│   │   ├── theme_cubit.dart
+│   │   ├── theme_state.dart
+│   │   ├── theme_storage.dart
+│   │   └── seed_color_picker.dart
 │   └── utils/
-│       └── money.dart             # formato de soles y fechas
+│       └── money.dart
 └── features/
     └── wallet/
         ├── domain/
@@ -94,6 +148,16 @@ lib/
         │   └── repositories/
         │       └── in_memory_wallet_repository.dart
         └── presentation/
+            ├── blocs/
+            │   └── movements/
+            │       ├── movements_bloc.dart
+            │       ├── movements_event.dart
+            │       └── movements_state.dart
+            ├── cubits/
+            │   ├── balance_cubit.dart
+            │   ├── balance_state.dart
+            │   ├── privacy_cubit.dart
+            │   └── privacy_state.dart
             ├── pages/
             │   └── wallet_home_page.dart
             └── widgets/
@@ -102,92 +166,236 @@ lib/
                 └── movement_tile.dart
 ```
 
-La regla de dependencia es unidireccional:
+### Regla de dependencia
 
 ```text
-presentation → domain ← data
+Presentation → Domain ← Data
 ```
 
-- `presentation` conoce `domain`, nunca `data`.
-- `data` implementa las interfaces de `domain`.
-- `domain` no importa Flutter, Firebase ni HTTP.
+El dominio define las entidades y los contratos del repositorio.
 
-El diagrama editable está en [`docs/arquitectura.md`](docs/arquitectura.md).
+La capa de datos implementa esos contratos y administra los movimientos en memoria.
 
-## Flujo BLoC de la sesión
+La capa de presentación utiliza BLoC para transformar eventos en estados que la interfaz pueda representar.
 
-```text
-Usuario pulsa el icono de tema
-        │
-        ▼
-context.read<ThemeCubit>().toggle()      (evento / intención)
-        │
-        ▼
-ThemeCubit.emit(ThemeState(mode: ...))   (nuevo estado inmutable)
-        │
-        ▼
-BlocBuilder<ThemeCubit, ThemeState>       (escucha el stream)
-        │
-        ▼
-MaterialApp(themeMode: state.mode)        (nueva interfaz)
-```
+La pantalla no accede directamente a `InMemoryWalletRepository`.
 
-`ThemeCubit` es un **Cubit** (no un Bloc con eventos): la intención se expresa
-con un método y el estado se emite directamente. En la Sesión 2 se construirá
-un Bloc completo con eventos, para contrastar ambos enfoques.
+## 6. Gestión de estado con BLoC
 
-## Decisiones de diseño
+La sesión 2 introduce `MovementsBloc`, encargado de coordinar las operaciones financieras.
 
-1. **Estado inmutable con `Equatable`.** `ThemeState` implementa `props`, de
-   modo que BLoC puede comparar estados por valor y evitar reconstrucciones
-   innecesarias.
-2. **`ThemeMode` en el estado.** Permite claro, oscuro y «seguir al sistema»
-   sin añadir banderas redundantes.
-3. **Repositorio abstracto.** `WalletRepository` aísla la fuente de datos. En
-   la Sesión 5 se reemplaza `InMemoryWalletRepository` por Firestore sin tocar
-   la pantalla.
-4. **Firebase defensivo.** `FirebaseBootstrap` distingue credenciales ausentes,
-   inicialización correcta y error. La app nunca se queda en pantalla blanca.
-5. **Permiso de Internet en el manifiesto principal.** La plantilla de Flutter
-   solo lo declara en `debug` y `profile`; sin el permiso en `main`, un APK de
-   release no puede hablar con Firebase ni con una API REST.
-6. **Sin secretos.** El repositorio incluye una plantilla, no credenciales.
-   `google-services.json`, `key.properties` y los almacenes de claves están en
-   `.gitignore`.
+### Eventos
 
-## Pruebas incluidas
-
-| Archivo | Qué verifica |
+| Evento | Responsabilidad |
 |---|---|
-| `test/theme_cubit_test.dart` | Estado inicial, `toggle`, `setMode`, `useSystemMode`. |
-| `test/wallet_summary_test.dart` | Cálculo de ingresos, egresos y saldo en el dominio. |
-| `test/money_format_test.dart` | Formato `S/ 1,274.60` y fechas `dd/mm/aaaa`. |
-| `test/in_memory_wallet_repository_test.dart` | Totales de los datos de demostración. |
-| `test/widget_test.dart` | Saldo visible y cambio de `themeMode` al pulsar el botón. |
+| `MovementsStarted` | Cargar los movimientos |
+| `MovementAdded` | Registrar un movimiento |
+| `MovementRemoved` | Eliminar un movimiento por identificador |
+| `MovementsCleared` | Vaciar el historial |
 
-## Errores frecuentes
+### Estados
 
-| Síntoma | Causa probable | Solución |
+| Estado | Significado |
+|---|---|
+| `MovementsInitial` | Estado inicial |
+| `MovementsLoading` | Carga en ejecución |
+| `MovementsReady` | Resumen financiero disponible |
+| `MovementsFailure` | Error durante una operación |
+
+Los eventos y estados utilizan `Equatable` para permitir la comparación por valor.
+
+### Flujo de funcionamiento
+
+```text
+Interacción del usuario
+         |
+         v
+     Evento BLoC
+         |
+         v
+    MovementsBloc
+         |
+         v
+   WalletRepository
+         |
+         v
+  Resultado o excepción
+         |
+         v
+     Nuevo estado
+         |
+         v
+      BlocBuilder
+         |
+         v
+  Interfaz actualizada
+```
+
+Las operaciones de registro, eliminación y vaciado actualizan el resumen financiero sin necesidad de consultar nuevamente el repositorio.
+
+## 7. Repositorio de movimientos
+
+La interfaz `WalletRepository` define cuatro operaciones principales:
+
+```dart
+Future<WalletSummary> loadSummary();
+Future<WalletSummary> addMovement(Movement movement);
+Future<WalletSummary> removeMovement(String movementId);
+Future<WalletSummary> clearMovements();
+```
+
+`InMemoryWalletRepository` implementa estas operaciones utilizando una colección interna de movimientos.
+
+Cada operación devuelve un nuevo resumen con una lista inmutable.
+
+Los totales financieros se calculan en `WalletSummary`, evitando duplicar los cálculos en la interfaz.
+
+### Datos de demostración
+
+Al iniciar la aplicación con los datos originales se obtiene:
+
+| Concepto | Valor |
+|---|---:|
+| Ingresos | S/ 1,770.00 |
+| Egresos | S/ 495.40 |
+| Saldo | S/ 1,274.60 |
+| Movimientos | 7 |
+
+Los movimientos de demostración no se guardan permanentemente. Al reiniciar el proceso de la aplicación, se recuperan los datos iniciales.
+
+## 8. Pruebas automatizadas
+
+Se utilizan `flutter_test` y `bloc_test` para verificar el comportamiento de los componentes.
+
+La ejecución completa registró **53 pruebas aprobadas**, sin fallos.
+
+### Pruebas específicas de MovementsBloc
+
+| N.º | Escenario |
+|---|---|
+| 1 | Carga correcta: `Loading → Ready` |
+| 2 | Registro correcto de un movimiento |
+| 3 | Eliminación correcta por identificador |
+| 4 | Vaciado correcto del historial |
+| 5 | Error durante la carga |
+| 6 | Error durante el registro |
+| 7 | Error durante la eliminación |
+| 8 | Error durante el vaciado |
+| 9 | Recuperación después de un error de carga |
+
+Las pruebas utilizan un repositorio simulado que permite controlar las operaciones y provocar fallos sin depender de Firebase ni de conexiones externas.
+
+### Otras verificaciones
+
+El proyecto también conserva pruebas de:
+
+- Cálculo de saldos, ingresos y egresos.
+- Formato de importes y fechas.
+- Repositorio en memoria.
+- Comparación de entidades y estados.
+- `BalanceCubit` de la sesión anterior.
+- Interfaz de saldo y movimientos.
+- Privacidad de importes.
+- Cambio y persistencia de temas.
+- Personalización de colores.
+
+## 9. Configuración de Firebase
+
+La aplicación puede ejecutarse sin configurar Firebase.
+
+Mientras `lib/firebase_options.dart` conserve los marcadores de posición, la aplicación utiliza el modo local y muestra el estado correspondiente.
+
+Para conectar un proyecto de Firebase:
+
+1. Crear un proyecto en https://console.firebase.google.com/.
+2. Registrar la aplicación Android utilizando el `applicationId` configurado en `android/app/build.gradle.kts`.
+3. Instalar FlutterFire CLI:
+
+```bash
+dart pub global activate flutterfire_cli
+```
+
+4. Configurar Firebase:
+
+```bash
+flutterfire configure
+```
+
+5. Seleccionar el proyecto y la plataforma Android.
+6. Verificar los archivos generados antes de publicarlos en un repositorio.
+
+No deben versionarse credenciales privadas, archivos de cuentas de servicio ni claves de firma.
+
+Si `firebase_options.dart` pasa a contener configuración real, revisar su contenido y las políticas de publicación del proyecto antes de realizar un commit.
+
+## 10. Decisiones de diseño
+
+### 10.1. Separación entre interfaz y repositorio
+
+La pantalla envía eventos a `MovementsBloc`, en lugar de invocar directamente los métodos del repositorio.
+
+Esto permite modificar la fuente de datos y realizar pruebas unitarias sin construir la interfaz gráfica.
+
+### 10.2. Entidades y estados con Equatable
+
+`Movement`, `WalletSummary`, los eventos y los estados utilizan comparación por valor.
+
+Esto facilita verificar las transiciones de estado y evita depender de la identidad de los objetos.
+
+### 10.3. Resúmenes financieros calculados en el dominio
+
+`WalletSummary` calcula los ingresos, los egresos y el saldo a partir de los movimientos.
+
+De esta forma, los cálculos se realizan en una única capa y pueden reutilizarse en diferentes interfaces o repositorios.
+
+### 10.4. Conservación de las funcionalidades anteriores
+
+La migración a `MovementsBloc` mantiene `ThemeCubit` y `PrivacyCubit`.
+
+La gestión del tema y de la privacidad permanece separada de las operaciones financieras.
+
+### 10.5. Repositorio en memoria
+
+La implementación local permite desarrollar y probar el flujo financiero sin configurar Firebase.
+
+Su comportamiento se puede sustituir posteriormente por otra implementación del contrato `WalletRepository`.
+
+## 11. Errores frecuentes
+
+| Problema | Causa posible | Solución |
 |---|---|---|
-| «Firebase: no configurado» | Marcadores `REEMPLAZAR_...` | Ejecutar `flutterfire configure`. |
-| `FirebaseException: API key not valid` | `applicationId` distinto al registrado | Registrar la app con el mismo `applicationId` y regenerar opciones. |
-| La app funciona en debug pero no en release | Falta `INTERNET` en el manifiesto principal | Verificar `android/app/src/main/AndroidManifest.xml`. |
-| `UnsupportedError` de plataforma | Se ejecutó en iOS/escritorio | La plantilla es solo Android (decisión de la unidad). |
-| Gradle falla por ruta con acentos | Ruta del proyecto con caracteres no ASCII | Mover el proyecto a una ruta ASCII, por ejemplo `~/dev/wallet_unsaac`. |
+| Firebase no configurado | Se utilizan marcadores de posición | Configurar Firebase si se necesita conexión |
+| `ProviderNotFoundException` | Falta un provider en las pruebas | Inyectar los providers necesarios |
+| Error de versión de Gradle | Gradle incompatible con Flutter | Revisar el wrapper y las versiones de plugins |
+| Cierre inesperado del emulador | Memoria RAM insuficiente | Detener Gradle y reducir procesos simultáneos |
+| Fallo en pruebas de BLoC | Secuencia de estados inesperada | Comparar los estados esperados y observados |
+| Import Material obsoleto | Migración pendiente | Utilizar la migración oficial a `material_ui` |
 
-> Nota de entorno: en algunos equipos con Flutter 3.44.9, `flutter analyze`
-> falla si la ruta del proyecto contiene acentos. Es un problema del servidor de
-> análisis, no del código. Para verificarlo, copie el proyecto a una ruta ASCII.
+### Configuración de memoria utilizada
 
-## Referencias
+Para el entorno de desarrollo con 8 GB de RAM se configuraron límites de memoria en `android/gradle.properties`, junto con un máximo de dos trabajadores de Gradle.
 
-- Bloc Library. (2026). *Bloc library documentation*. https://bloclibrary.dev/
-- Google. (2026). *Flutter documentation*. https://docs.flutter.dev/
-- Google. (2026). *Firebase documentation*. https://firebase.google.com/docs
-- Google. (2026). *Build and release an Android app*. https://docs.flutter.dev/deployment/android
-- Jiménez, A. (s. f.). *Curso de Flutter con Firebase*. Platzi. https://platzi.com/cursos/flutter-firebase/
+Estos valores corresponden al entorno de desarrollo utilizado y pueden necesitar ajustes en otros equipos.
 
-## Licencia y uso académico
+## 12. Uso de herramientas de inteligencia artificial
 
-Material elaborado para el curso IF616AIN de la UNSAAC. El código puede usarse
-libremente con fines académicos; se agradece citar la fuente.
+Durante el desarrollo se utilizó ChatGPT como herramienta de apoyo para comprender BLoC, revisar errores de compilación, proponer ejemplos de código y diseñar pruebas automatizadas.
+
+Las soluciones fueron incorporadas al proyecto y contrastadas mediante análisis estático, pruebas automatizadas y ejecución en el emulador Android.
+
+El código y sus decisiones técnicas deben poder explicarse y defenderse durante la evaluación académica.
+
+## 13. Referencias
+
+- Bloc Library. Documentación oficial: https://bloclibrary.dev/
+- Flutter. Documentación oficial: https://docs.flutter.dev/
+- Flutter. Pruebas: https://docs.flutter.dev/testing
+- Firebase. Documentación oficial: https://firebase.google.com/docs
+- Dart. Documentación oficial: https://dart.dev/
+- Gradle. Manual de usuario: https://docs.gradle.org/current/userguide/userguide.html
+
+## 14. Uso académico
+
+Proyecto desarrollado con fines académicos en la Escuela Profesional de Ingeniería Informática y de Sistemas de la UNSAAC.
+
+El código de la sesión 2 se encuentra en la rama `sesion-02`.

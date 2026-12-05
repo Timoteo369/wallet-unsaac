@@ -55,3 +55,15 @@ android/key.properties
 # plantilla con marcadores de posición. En un proyecto real, evalúa si tus
 # claves deben quedar fuera del repositorio y restringe la API key en Google
 # Cloud Console.
+
+# Archivos generados por Gradle
+/android/build/
+**/.gradle/
+
+# Credenciales de cuentas de servicio
+**/serviceAccountKey.json
+
+# Archivos sensibles de Firebase y Android
+**/google-services.json
+**/GoogleService-Info.plist
+**/key.properties
