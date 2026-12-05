@@ -303,5 +303,125 @@ void main() {
         expect(summary.balance, 84.50);
       },
     );
+
+    // PRUEBA 11: SECUENCIA DE GUARDADO VISIBLE.
+    blocTest<MovementsBloc, MovementsState>(
+      'Muestra isSaving true y luego false sin ocultar el resumen',
+
+      // Preparar el repositorio con dos movimientos existentes.
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(initialMovements: [ingreso, egreso]),
+      ),
+
+      // Simular que la pantalla ya muestra el resumen financiero.
+      seed: () => MovementsReady(WalletSummary(movements: [ingreso, egreso])),
+
+      // Registrar un nuevo movimiento.
+      act: (bloc) {
+        final nuevoMovimiento = Movement(
+          id: 'mov_guardado_001',
+          title: 'Ingreso adicional',
+          category: 'Trabajo',
+          amount: 30.00,
+          type: MovementType.income,
+          date: DateTime(2026, 12, 5),
+        );
+
+        bloc.add(MovementAdded(nuevoMovimiento));
+      },
+
+      // Comprobar la secuencia exacta de estados.
+      expect: () => [
+        // Primero: se mantiene la lista original
+        // mientras el guardado está en proceso.
+        MovementsReady(
+          WalletSummary(movements: [ingreso, egreso]),
+          isSaving: true,
+        ),
+
+        // Después: aparece el movimiento registrado
+        // y desaparece el indicador de guardado.
+        MovementsReady(
+          WalletSummary(
+            movements: [
+              ingreso,
+              egreso,
+              Movement(
+                id: 'mov_guardado_001',
+                title: 'Ingreso adicional',
+                category: 'Trabajo',
+                amount: 30.00,
+                type: MovementType.income,
+                date: DateTime(2026, 12, 5),
+              ),
+            ],
+          ),
+          isSaving: false,
+        ),
+      ],
+
+      // Verificar el estado final.
+      verify: (bloc) {
+        final state = bloc.state;
+
+        expect(state, isA<MovementsReady>());
+
+        final ready = state as MovementsReady;
+
+        expect(ready.isSaving, isFalse);
+        expect(ready.summary.movements.length, 3);
+        expect(ready.summary.movements.last.amount, 30.00);
+      },
+    );
+
+    // PRUEBA 12: ERROR DURANTE EL GUARDADO.
+    blocTest<MovementsBloc, MovementsState>(
+      'Activa isSaving y emite Failure cuando falla el registro',
+
+      // Simular un repositorio que falla al agregar movimientos.
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(
+          initialMovements: [ingreso, egreso],
+          failToAdd: true,
+        ),
+      ),
+
+      // La pantalla ya tiene un resumen disponible.
+      seed: () => MovementsReady(WalletSummary(movements: [ingreso, egreso])),
+
+      // Intentar registrar un nuevo ingreso.
+      act: (bloc) {
+        final nuevo = Movement(
+          id: 'mov_error_001',
+          title: 'Ingreso fallido',
+          category: 'Trabajo',
+          amount: 30.00,
+          type: MovementType.income,
+          date: DateTime(2026, 12, 5),
+        );
+
+        bloc.add(MovementAdded(nuevo));
+      },
+
+      // Primero se activa el guardado.
+      // Luego se comunica el error del repositorio.
+      expect: () => [
+        MovementsReady(
+          WalletSummary(movements: [ingreso, egreso]),
+          isSaving: true,
+        ),
+
+        const MovementsFailure(MovementsBloc.addFailureMessage),
+      ],
+
+      // Verificar el estado final.
+      verify: (bloc) {
+        expect(bloc.state, isA<MovementsFailure>());
+
+        final failure = bloc.state as MovementsFailure;
+
+        expect(failure.message, MovementsBloc.addFailureMessage);
+      },
+    );
   });
 }

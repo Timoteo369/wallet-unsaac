@@ -459,3 +459,73 @@ Resultados de verificación:
 ### Rama de desarrollo
 
 `reto-1`
+
+
+## Reto 2: Guardado visible con copyWith
+
+### Objetivo
+
+Proporcionar retroalimentación visual durante el registro de un
+movimiento financiero, manteniendo visibles el saldo y el historial.
+
+### Funcionalidades implementadas
+
+- Se incorporó `isSaving` a `MovementsReady`, con valor inicial `false`.
+- Se implementó `MovementsReady.copyWith()` para actualizar el estado
+  sin modificar su instancia original.
+- Se añadió `isSaving` a las propiedades de `Equatable`.
+- `MovementsBloc` activa el estado de guardado antes de llamar al repositorio.
+- Al finalizar correctamente, el BLoC emite el resumen actualizado con
+  `isSaving: false`.
+- La interfaz muestra una barra de progreso y el mensaje "Guardando..."
+  mientras se procesa el registro.
+- El saldo y la lista de movimientos permanecen visibles durante el guardado.
+
+### Decisiones de diseño
+
+**1. Estado inmutable**
+
+Se utiliza `copyWith()` para crear nuevas instancias de `MovementsReady`.
+El resumen financiero existente se conserva mientras `isSaving` cambia
+de `false` a `true`.
+
+**2. Comparación de estados**
+
+Se incluye `isSaving` en `props` para que `Equatable` reconozca los
+cambios del indicador. Se evita emitir nuevamente el estado de guardado
+cuando `isSaving` ya es `true`.
+
+**3. Manejo de errores**
+
+Si el registro falla, se emite `MovementsFailure`, reutilizando el
+mecanismo de errores existente.
+
+Esta decisión simplifica el Reto 2, aunque reemplaza temporalmente
+el historial por una vista de error. La conservación del contexto
+ante errores se abordará en el Reto 3.
+
+**4. Pruebas deterministas**
+
+Se utiliza `Completer` para controlar cuándo finaliza el guardado
+en las pruebas de interfaz, sin depender de tiempos artificiales.
+
+### Pruebas y verificaciones
+
+Se verificaron los siguientes comportamientos:
+
+- `isSaving` tiene `false` como valor predeterminado.
+- `copyWith()` conserva la inmutabilidad del estado.
+- `Equatable` distingue los cambios de `isSaving`.
+- El BLoC emite la secuencia `Ready(true)` y `Ready(false)`.
+- El indicador aparece sin ocultar el historial.
+- El indicador desaparece al finalizar el registro.
+- Un error durante el guardado produce `MovementsFailure`.
+
+Resultados:
+
+- `flutter test`: 69 pruebas aprobadas.
+- `flutter analyze`: sin problemas.
+
+### Rama de desarrollo
+
+`reto-2`

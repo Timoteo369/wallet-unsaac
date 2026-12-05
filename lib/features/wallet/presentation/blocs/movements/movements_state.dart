@@ -26,14 +26,32 @@ final class MovementsLoading extends MovementsState {
   const MovementsLoading();
 }
 
-/// Contiene el resumen financiero disponible para la interfaz.
+/// Estado que contiene el resumen financiero disponible.
+///
+/// Permite indicar si se está guardando un movimiento
+/// sin ocultar el saldo ni la lista de movimientos.
 final class MovementsReady extends MovementsState {
-  const MovementsReady(this.summary);
+  const MovementsReady(this.summary, {this.isSaving = false});
 
+  /// Resumen financiero actual.
   final WalletSummary summary;
 
+  /// Indica si existe una operación de guardado en curso.
+  final bool isSaving;
+
+  /// Crea un nuevo estado conservando los valores
+  /// que no necesitan modificarse.
+  MovementsReady copyWith({WalletSummary? summary, bool? isSaving}) {
+    return MovementsReady(
+      summary ?? this.summary,
+      isSaving: isSaving ?? this.isSaving,
+    );
+  }
+
+  /// La comparación debe considerar tanto el resumen
+  /// como el estado del guardado.
   @override
-  List<Object?> get props => [summary];
+  List<Object?> get props => [summary, isSaving];
 }
 
 /// Representa una operación fallida.
