@@ -54,8 +54,25 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     await _execute(emit, loadFailureMessage, _repository.loadSummary);
   }
 
-  /// Procesa el registro de un movimiento.
+  /// Procesa el registro de un movimiento financiero.
+  ///
+  /// Cuando existe un resumen disponible, activa el indicador
+  /// de guardado sin ocultar los movimientos actuales.
   Future<void> _onAdded(MovementAdded event, Emitter<MovementsState> emit) {
+    final currentState = state;
+
+    // Mostrar el estado de guardado únicamente si
+    // ya existe un resumen financiero disponible.
+    if (currentState is MovementsReady && !currentState.isSaving) {
+      emit(currentState.copyWith(isSaving: true));
+    }
+
+    // Registrar el movimiento mediante el repositorio.
+    //
+    // _execute emite MovementsReady con el resumen actualizado
+    // e isSaving: false cuando la operación termina correctamente.
+    //
+    // Si ocurre una excepción, emite MovementsFailure.
     return _execute(
       emit,
       addFailureMessage,

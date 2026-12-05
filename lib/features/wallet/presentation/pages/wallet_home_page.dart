@@ -130,8 +130,9 @@ class WalletHomePage extends StatelessWidget {
             ),
 
             // Estado exitoso: mostrar el resumen financiero.
-            MovementsReady(:final summary) => _MovementsView(
+            MovementsReady(:final summary, :final isSaving) => _MovementsView(
               summary: summary,
+              isSaving: isSaving,
               firebaseStatus: firebaseStatus,
             ),
           };
@@ -144,10 +145,20 @@ class WalletHomePage extends StatelessWidget {
 /// Vista que presenta el saldo y los movimientos financieros.
 ///
 /// Recibe la información preparada por MovementsBloc.
-class _MovementsView extends StatelessWidget {
-  const _MovementsView({required this.summary, required this.firebaseStatus});
 
+class _MovementsView extends StatelessWidget {
+  const _MovementsView({
+    required this.summary,
+    required this.isSaving,
+    required this.firebaseStatus,
+  });
+
+  /// Resumen financiero que permanece visible durante el guardado.
   final WalletSummary summary;
+
+  /// Indica si se está registrando un movimiento.
+  final bool isSaving;
+
   final FirebaseStatus firebaseStatus;
 
   /// Actualiza el resumen utilizando MovementsBloc.
@@ -388,6 +399,22 @@ class _MovementsView extends StatelessWidget {
           ),
 
           const SizedBox(height: 4),
+
+          // Mostrar el progreso mientras se registra un movimiento.
+          // El saldo y el historial permanecen visibles.
+          if (isSaving) ...[
+            const LinearProgressIndicator(key: Key('movement_saving_progress')),
+
+            const SizedBox(height: 8),
+
+            const Text(
+              'Guardando...',
+              key: Key('movement_saving_text'),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+
+            const SizedBox(height: 12),
+          ],
 
           // Mostrar estado vacío o lista de movimientos.
           if (summary.isEmpty)
