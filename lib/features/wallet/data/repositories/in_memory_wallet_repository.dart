@@ -5,21 +5,69 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 /// Implementación de demostración con datos en memoria.
 ///
 /// Simula latencia de red para que la interfaz muestre un estado de carga real.
-/// No guarda cambios: los datos se reinician al cerrar la aplicación.
+/// Los cambios se mantienen en memoria mientras exista el repositorio.
+/// Al reiniciar la aplicación, se recuperan los datos de demostración.
 class InMemoryWalletRepository implements WalletRepository {
   InMemoryWalletRepository({
     this.latency = const Duration(milliseconds: 350),
     List<Movement>? movements,
-  }) : _movements = movements ?? _demoMovements;
+  }) : _movements = List<Movement>.of(movements ?? _demoMovements);
 
   final Duration latency;
   final List<Movement> _movements;
 
+  /// Obtiene el resumen financiero actual.
   @override
   Future<WalletSummary> loadSummary() async {
+    await _simulateNetwork();
+    return _snapshot();
+  }
+
+  /// Agrega un movimiento a la billetera.
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    await _simulateNetwork();
+
+    _movements.add(movement);
+
+    return _snapshot();
+  }
+
+  /// Elimina los movimientos que tengan el identificador indicado.
+  ///
+  /// Si el identificador no existe, la lista permanece igual.
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async {
+    await _simulateNetwork();
+
+    _movements.removeWhere((movement) => movement.id == movementId);
+
+    return _snapshot();
+  }
+
+  /// Vacía completamente el historial de movimientos.
+  @override
+  Future<WalletSummary> clearMovements() async {
+    await _simulateNetwork();
+
+    _movements.clear();
+
+    return _snapshot();
+  }
+
+  /// Simula el tiempo de respuesta de una operación de red.
+  ///
+  /// En las pruebas utilizaremos Duration.zero para evitar esperas.
+  Future<void> _simulateNetwork() async {
     if (latency > Duration.zero) {
       await Future<void>.delayed(latency);
     }
+  }
+
+  /// Construye una vista inmutable del resumen financiero.
+  ///
+  /// Impide modificar directamente la lista desde la interfaz.
+  WalletSummary _snapshot() {
     return WalletSummary(movements: List<Movement>.unmodifiable(_movements));
   }
 

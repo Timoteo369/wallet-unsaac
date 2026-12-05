@@ -7,6 +7,8 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_state.dart';
 
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+
 /// Repositorio falso para probar BalanceCubit.
 ///
 /// Permite simular consultas exitosas y fallidas
@@ -40,6 +42,24 @@ class FakeWalletRepository implements WalletRepository {
 
     // Devolver el resumen financiero de prueba.
     return summary;
+  }
+
+  /// Estas operaciones no forman parte de las pruebas de BalanceCubit.
+  /// Se declaran para cumplir el contrato actualizado del repositorio.
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    throw UnsupportedError('Esta prueba solo admite consultas.');
+  }
+
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async {
+    throw UnsupportedError('Esta prueba solo admite consultas.');
+  }
+
+  @override
+  Future<WalletSummary> clearMovements() async {
+    throw UnsupportedError('Esta prueba solo admite consultas.');
   }
 }
 

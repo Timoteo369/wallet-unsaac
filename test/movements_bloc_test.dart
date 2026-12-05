@@ -1,0 +1,242 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
+
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
+
+/// Repositorio simulado para probar MovementsBloc.
+///
+/// Permite controlar los datos y provocar errores de manera
+/// independiente de la implementación real.
+class _FakeWalletRepository implements WalletRepository {
+  _FakeWalletRepository({
+    List<Movement>? initialMovements,
+    this.failToLoad = false,
+    this.failToAdd = false,
+    this.failToRemove = false,
+    this.failToClear = false,
+  }) : _movements = List<Movement>.of(initialMovements ?? []);
+
+  final List<Movement> _movements;
+
+  bool failToLoad;
+  final bool failToAdd;
+  final bool failToRemove;
+  final bool failToClear;
+
+  /// Devuelve una copia inmutable del estado actual.
+  WalletSummary get _summary =>
+      WalletSummary(movements: List.unmodifiable(_movements));
+
+  @override
+  Future<WalletSummary> loadSummary() async {
+    if (failToLoad) {
+      throw Exception('Error simulado de carga');
+    }
+
+    return _summary;
+  }
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    // Simular un error al registrar un movimiento.
+    if (failToAdd) {
+      throw Exception('Error simulado al agregar');
+    }
+
+    _movements.add(movement);
+    return _summary;
+  }
+
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async {
+    // Simular un error al eliminar un movimiento.
+    if (failToRemove) {
+      throw Exception('Error simulado al eliminar');
+    }
+
+    _movements.removeWhere((movement) => movement.id == movementId);
+
+    return _summary;
+  }
+
+  @override
+  Future<WalletSummary> clearMovements() async {
+    // Simular un error al vaciar el historial.
+    if (failToClear) {
+      throw Exception('Error simulado al vaciar');
+    }
+
+    _movements.clear();
+    return _summary;
+  }
+}
+
+void main() {
+  // Datos controlados para las pruebas.
+  final ingreso = Movement(
+    id: 'mov_001',
+    title: 'Ingreso de prueba',
+    category: 'Trabajo',
+    amount: 100.00,
+    type: MovementType.income,
+    date: DateTime(2026, 11, 2),
+  );
+
+  final egreso = Movement(
+    id: 'mov_002',
+    title: 'Egreso de prueba',
+    category: 'Alimentación',
+    amount: 25.50,
+    type: MovementType.expense,
+    date: DateTime(2026, 11, 3),
+  );
+
+  group('MovementsBloc - operaciones principales', () {
+    // PRUEBA 1: CARGAR MOVIMIENTOS.
+    blocTest<MovementsBloc, MovementsState>(
+      'Emite Loading y Ready al iniciar correctamente',
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(initialMovements: [ingreso]),
+      ),
+      act: (bloc) => bloc.add(const MovementsStarted()),
+      expect: () => [
+        const MovementsLoading(),
+        MovementsReady(WalletSummary(movements: [ingreso])),
+      ],
+    );
+
+    // PRUEBA 2: AGREGAR MOVIMIENTO.
+    blocTest<MovementsBloc, MovementsState>(
+      'Agrega un egreso y actualiza el resumen',
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(initialMovements: [ingreso]),
+      ),
+      act: (bloc) => bloc.add(MovementAdded(egreso)),
+      expect: () => [
+        MovementsReady(WalletSummary(movements: [ingreso, egreso])),
+      ],
+    );
+
+    // PRUEBA 3: ELIMINAR MOVIMIENTO.
+    blocTest<MovementsBloc, MovementsState>(
+      'Elimina un movimiento por su identificador',
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(initialMovements: [ingreso, egreso]),
+      ),
+      act: (bloc) => bloc.add(const MovementRemoved('mov_001')),
+      expect: () => [
+        MovementsReady(WalletSummary(movements: [egreso])),
+      ],
+    );
+
+    // PRUEBA 4: VACIAR HISTORIAL.
+    blocTest<MovementsBloc, MovementsState>(
+      'Vacía el historial de movimientos',
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(initialMovements: [ingreso, egreso]),
+      ),
+      act: (bloc) => bloc.add(const MovementsCleared()),
+      expect: () => [MovementsReady(WalletSummary(movements: []))],
+    );
+
+    // PRUEBA 5: ERROR DE CARGA.
+    blocTest<MovementsBloc, MovementsState>(
+      'Emite Failure cuando falla la carga del repositorio',
+      build: () =>
+          MovementsBloc(repository: _FakeWalletRepository(failToLoad: true)),
+      act: (bloc) => bloc.add(const MovementsStarted()),
+      expect: () => [
+        const MovementsLoading(),
+        const MovementsFailure(MovementsBloc.loadFailureMessage),
+      ],
+    );
+
+    // PRUEBA 6: ERROR AL AGREGAR UN MOVIMIENTO.
+    blocTest<MovementsBloc, MovementsState>(
+      'Emite Failure cuando falla el registro de un movimiento',
+      build: () =>
+          MovementsBloc(repository: _FakeWalletRepository(failToAdd: true)),
+      act: (bloc) => bloc.add(MovementAdded(ingreso)),
+      expect: () => [const MovementsFailure(MovementsBloc.addFailureMessage)],
+    );
+
+    // PRUEBA 7: ERROR AL ELIMINAR UN MOVIMIENTO.
+    blocTest<MovementsBloc, MovementsState>(
+      'Emite Failure cuando falla la eliminación',
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(
+          initialMovements: [ingreso],
+          failToRemove: true,
+        ),
+      ),
+      act: (bloc) => bloc.add(const MovementRemoved('mov_001')),
+      expect: () => [
+        const MovementsFailure(MovementsBloc.removeFailureMessage),
+      ],
+    );
+
+    // PRUEBA 8: ERROR AL VACIAR EL HISTORIAL.
+    blocTest<MovementsBloc, MovementsState>(
+      'Emite Failure cuando falla el vaciado del historial',
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(
+          initialMovements: [ingreso, egreso],
+          failToClear: true,
+        ),
+      ),
+      act: (bloc) => bloc.add(const MovementsCleared()),
+      expect: () => [const MovementsFailure(MovementsBloc.clearFailureMessage)],
+    );
+
+    // PRUEBA 9: RECUPERACIÓN DESPUÉS DE UN ERROR DE CARGA.
+    final retryRepository = _FakeWalletRepository(
+      initialMovements: [ingreso],
+      failToLoad: true,
+    );
+
+    blocTest<MovementsBloc, MovementsState>(
+      'Permite reintentar la carga después de un error',
+
+      build: () => MovementsBloc(repository: retryRepository),
+
+      act: (bloc) async {
+        // Escuchar el error antes de enviar el primer evento.
+        final failure = bloc.stream.firstWhere(
+          (state) => state is MovementsFailure,
+        );
+
+        // Primer intento: el repositorio falla.
+        bloc.add(const MovementsStarted());
+        await failure;
+
+        // Simular la recuperación del repositorio.
+        retryRepository.failToLoad = false;
+
+        // Escuchar el resultado del segundo intento.
+        final ready = bloc.stream.firstWhere(
+          (state) => state is MovementsReady,
+        );
+
+        // Segundo intento: la carga debe funcionar.
+        bloc.add(const MovementsStarted());
+        await ready;
+      },
+
+      expect: () => [
+        // Primer intento.
+        const MovementsLoading(),
+        const MovementsFailure(MovementsBloc.loadFailureMessage),
+
+        // Segundo intento.
+        const MovementsLoading(),
+        MovementsReady(WalletSummary(movements: [ingreso])),
+      ],
+    );
+  });
+}

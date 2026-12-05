@@ -10,17 +10,42 @@ import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
-import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
 
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
+
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+
+/// Repositorio base para pruebas que solamente necesitan consultar datos.
+///
+/// Las operaciones de escritura están deshabilitadas porque estos
+/// dobles de prueba verifican carga, errores y actualización.
+abstract class ReadOnlyWalletRepository implements WalletRepository {
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    throw UnsupportedError('Operación no admitida en esta prueba.');
+  }
+
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async {
+    throw UnsupportedError('Operación no admitida en esta prueba.');
+  }
+
+  @override
+  Future<WalletSummary> clearMovements() async {
+    throw UnsupportedError('Operación no admitida en esta prueba.');
+  }
+}
 
 /// Repositorio que permite controlar cuándo termina la consulta.
 ///
 /// Se utiliza para comprobar que el indicador de carga
 /// permanece visible mientras esperamos los datos.
-class DeferredWalletRepository implements WalletRepository {
+class DeferredWalletRepository extends ReadOnlyWalletRepository {
   final Completer<WalletSummary> completer = Completer<WalletSummary>();
 
   @override
@@ -31,7 +56,7 @@ class DeferredWalletRepository implements WalletRepository {
 
 /// Repositorio que falla en la primera consulta
 /// y funciona correctamente en la segunda.
-class RetryWalletRepository implements WalletRepository {
+class RetryWalletRepository extends ReadOnlyWalletRepository {
   int callCount = 0;
 
   @override
@@ -50,7 +75,7 @@ class RetryWalletRepository implements WalletRepository {
 /// se solicita el resumen financiero.
 ///
 /// Utiliza los datos de demostración originales.
-class CountingWalletRepository implements WalletRepository {
+class CountingWalletRepository extends ReadOnlyWalletRepository {
   final InMemoryWalletRepository _delegate = InMemoryWalletRepository(
     latency: Duration.zero,
   );
@@ -68,7 +93,10 @@ class CountingWalletRepository implements WalletRepository {
 
 /// Construye la pantalla principal con los Cubits necesarios.
 ///
-/// Permite sustituir el repositorio real por uno de prueba.
+
+/// Construye WalletHomePage con los gestores de estado necesarios.
+///
+/// Permite probar la interfaz utilizando repositorios simulados.
 Future<void> pumpTestWallet(
   WidgetTester tester,
   WalletRepository repository,
@@ -76,10 +104,21 @@ Future<void> pumpTestWallet(
   await tester.pumpWidget(
     MultiBlocProvider(
       providers: [
+        // Mantener el gestor de temas.
         BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+
+        // Mantener la privacidad financiera.
         BlocProvider<PrivacyCubit>(create: (_) => PrivacyCubit()),
-        BlocProvider<BalanceCubit>(create: (_) => BalanceCubit(repository)),
+
+        // Utilizar el nuevo Bloc de movimientos.
+        BlocProvider<MovementsBloc>(
+          lazy: false,
+          create: (_) =>
+              MovementsBloc(repository: repository)
+                ..add(const MovementsStarted()),
+        ),
       ],
+
       child: const MaterialApp(
         home: WalletHomePage(firebaseStatus: FirebaseStatus.notConfigured()),
       ),
@@ -138,7 +177,7 @@ void main() {
 
       // Debe mostrarse el mensaje de error.
       expect(
-        find.text('No se pudo cargar el resumen de la billetera.'),
+        find.text('No se pudieron cargar los movimientos.'),
         findsOneWidget,
       );
 
@@ -162,10 +201,7 @@ void main() {
       expect(tester.widget<Text>(balanceAmount).data, 'S/ 0.00');
 
       // La pantalla de error desaparece.
-      expect(
-        find.text('No se pudo cargar el resumen de la billetera.'),
-        findsNothing,
-      );
+      expect(find.text('No se pudieron cargar los movimientos.'), findsNothing);
     });
 
     // PRUEBA 3: Actualización mediante RefreshIndicator.
@@ -207,10 +243,7 @@ void main() {
       expect(tester.widget<Text>(balanceAmount).data, 'S/ 1,274.60');
 
       // Confirmar que la pantalla de error no está visible.
-      expect(
-        find.text('No se pudo cargar el resumen de la billetera.'),
-        findsNothing,
-      );
+      expect(find.text('No se pudieron cargar los movimientos.'), findsNothing);
     });
   });
 }

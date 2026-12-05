@@ -1,65 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/core/theme/seed_color_picker.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 
-import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_cubit.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_state.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
+
+import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_cubit.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_state.dart';
 
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
-import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_cubit.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_state.dart';
-
-import 'package:wallet_unsaac/core/theme/seed_color_picker.dart';
-
-/// Pantalla principal de Wallet UNSAAC (Sesión 1).
+/// Pantalla principal de Wallet UNSAAC.
 ///
-/// Muestra el resumen que entrega el repositorio y permite alternar el tema.
-/// El cambio de tema lo resuelve `ThemeCubit`; la pantalla solo envía la
-/// intención del usuario y se reconstruye cuando el estado cambia.
-class WalletHomePage extends StatefulWidget {
+/// Utiliza MovementsBloc para mostrar y actualizar los movimientos.
+/// La interfaz no accede directamente al repositorio.
+class WalletHomePage extends StatelessWidget {
   const WalletHomePage({super.key, required this.firebaseStatus});
 
   final FirebaseStatus firebaseStatus;
 
   @override
-  State<WalletHomePage> createState() => _WalletHomePageState();
-}
-
-class _WalletHomePageState extends State<WalletHomePage> {
-  @override
-  void initState() {
-    super.initState();
-
-    // Iniciar la carga del resumen financiero mediante el Cubit.
-    context.read<BalanceCubit>().loadBalance();
-  }
-
-  /// Actualiza el resumen financiero mediante BalanceCubit.
-  ///
-  /// Se utiliza desde RefreshIndicator.
-  Future<void> _reload() async {
-    await context.read<BalanceCubit>().refresh();
-  }
-
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$feature se habilita en la Sesión 2.'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
@@ -77,27 +50,18 @@ class _WalletHomePageState extends State<WalletHomePage> {
           ],
         ),
         actions: [
-          // Botón para personalizar el color de Wallet UNSAAC.
+          // Selector de colores de la sesión 1.
           IconButton(
             key: const Key('seed_color_picker_button'),
-
             tooltip: 'Personalizar colores',
-
             icon: const Icon(Icons.palette_outlined),
-
             onPressed: () {
-              // Obtener la instancia actual de ThemeCubit.
               final themeCubit = context.read<ThemeCubit>();
 
-              // Abrir el selector en un panel inferior.
               showModalBottomSheet<void>(
                 context: context,
-
-                // Permitir que el panel utilice más espacio vertical.
                 isScrollControlled: true,
-
                 showDragHandle: true,
-
                 builder: (bottomSheetContext) {
                   return BlocProvider.value(
                     value: themeCubit,
@@ -107,18 +71,14 @@ class _WalletHomePageState extends State<WalletHomePage> {
               );
             },
           ),
+
+          // Cambio entre tema claro, oscuro y del sistema.
           BlocBuilder<ThemeCubit, ThemeState>(
             builder: (context, state) {
-              // Obtener el modo de tema actual.
-              final mode = state.mode;
-
-              // Seleccionar el icono según el modo actual.
               final IconData icon;
-
-              // Texto accesible que describe el modo y la siguiente acción.
               final String tooltip;
 
-              switch (mode) {
+              switch (state.mode) {
                 case ThemeMode.light:
                   icon = Icons.light_mode_outlined;
                   tooltip = 'Tema claro. Cambiar a oscuro';
@@ -139,159 +99,324 @@ class _WalletHomePageState extends State<WalletHomePage> {
                 key: const Key('theme_cycle_button'),
                 tooltip: tooltip,
                 icon: Icon(icon),
-
-                // Cambiar al siguiente modo y guardar la preferencia.
                 onPressed: () {
                   context.read<ThemeCubit>().cycleMode();
                 },
               );
             },
           ),
+
           const SizedBox(width: 8),
         ],
       ),
-      body: BlocBuilder<BalanceCubit, BalanceState>(
-        builder: (context, balanceState) {
-          // ESTADO INICIAL Y DE CARGA
-          if (balanceState is BalanceInitial ||
-              balanceState is BalanceLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
 
-          // ESTADO DE ERROR
-          if (balanceState is BalanceFailure) {
-            return _ErrorView(
-              message: balanceState.message,
-
-              // Reintentar la consulta mediante el Cubit.
-              onRetry: () {
-                return context.read<BalanceCubit>().retry();
-              },
-            );
-          }
-
-          // ESTADO DE ÉXITO
-          final summary = (balanceState as BalanceSuccess).summary;
-
-          // Mostrar el resumen financiero y permitir actualizarlo.
-          return RefreshIndicator(
-            onRefresh: _reload,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-              children: [
-                Text(
-                  'Hola, estudiante UNSAAC',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Este es el resumen de tus finanzas en noviembre de 2026.',
-                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 20),
-                // Reconstruir la tarjeta cuando cambia la privacidad.
-                BlocBuilder<PrivacyCubit, PrivacyState>(
-                  builder: (context, privacyState) {
-                    return BalanceCard(
-                      summary: summary,
-
-                      // Indicar si los importes deben ocultarse.
-                      hideBalance: privacyState.isHidden,
-
-                      // Cambiar la privacidad al pulsar el botón del ojo.
-                      onToggleVisibility: () {
-                        context.read<PrivacyCubit>().toggle();
-                      },
-                    );
-                  },
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: () => _showComingSoon('Registrar ingreso'),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Ingreso'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _showComingSoon('Registrar egreso'),
-                        icon: const Icon(Icons.remove_rounded),
-                        label: const Text('Egreso'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 28),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Últimos movimientos',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _showComingSoon('El historial completo'),
-                      child: const Text('Ver todos'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                if (summary.isEmpty)
-                  const _EmptyMovements()
-                else
-                  for (final movement in summary.movements) ...[
-                    // Escuchar los cambios de privacidad.
-                    BlocBuilder<PrivacyCubit, PrivacyState>(
-                      builder: (context, privacyState) {
-                        return MovementTile(
-                          movement: movement,
-
-                          // Ocultar o mostrar el importe según el estado.
-                          hideAmount: privacyState.isHidden,
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 10),
-                  ],
-                const SizedBox(height: 12),
-                FirebaseStatusCard(status: widget.firebaseStatus),
-                const SizedBox(height: 16),
-                Center(
-                  child: Text(
-                    'Datos de demostración · Wallet UNSAAC 1.0.0',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
+      // Escuchar los estados del BLoC de movimientos.
+      body: BlocBuilder<MovementsBloc, MovementsState>(
+        builder: (context, state) {
+          return switch (state) {
+            // Estado inicial o de carga.
+            MovementsInitial() || MovementsLoading() => const Center(
+              child: CircularProgressIndicator(),
             ),
-          );
+
+            // Estado de error con posibilidad de reintento.
+            MovementsFailure(:final message) => _ErrorView(
+              message: message,
+              onRetry: () {
+                context.read<MovementsBloc>().add(const MovementsStarted());
+              },
+            ),
+
+            // Estado exitoso: mostrar el resumen financiero.
+            MovementsReady(:final summary) => _MovementsView(
+              summary: summary,
+              firebaseStatus: firebaseStatus,
+            ),
+          };
         },
       ),
     );
   }
 }
 
+/// Vista que presenta el saldo y los movimientos financieros.
+///
+/// Recibe la información preparada por MovementsBloc.
+class _MovementsView extends StatelessWidget {
+  const _MovementsView({required this.summary, required this.firebaseStatus});
+
+  final WalletSummary summary;
+  final FirebaseStatus firebaseStatus;
+
+  /// Actualiza el resumen utilizando MovementsBloc.
+  ///
+  /// Espera a que finalice la carga para cerrar RefreshIndicator.
+  Future<void> _reload(BuildContext context) async {
+    final bloc = context.read<MovementsBloc>();
+
+    final completion = bloc.stream.firstWhere(
+      (state) => state is MovementsReady || state is MovementsFailure,
+    );
+
+    bloc.add(const MovementsStarted());
+
+    await completion;
+  }
+
+  /// Registra un movimiento financiero de demostración.
+  ///
+  /// El importe y los datos se determinan según su tipo.
+  void _addDemoMovement(BuildContext context, MovementType type) {
+    final now = DateTime.now();
+    final isIncome = type == MovementType.income;
+
+    final movement = Movement(
+      // Identificador único para cada movimiento.
+      id: 'demo_${now.microsecondsSinceEpoch}',
+
+      // Información del movimiento.
+      title: isIncome ? 'Ingreso de demostración' : 'Egreso de demostración',
+
+      category: isIncome ? 'Ingreso extra' : 'Alimentación',
+
+      amount: isIncome ? 150.00 : 25.50,
+      type: type,
+      date: now,
+    );
+
+    // Enviar el evento al BLoC.
+    context.read<MovementsBloc>().add(MovementAdded(movement));
+  }
+
+  /// Solicita confirmación antes de eliminar todo el historial.
+  Future<void> _confirmClearMovements(BuildContext context) async {
+    // Obtener el BLoC antes de abrir el diálogo.
+    final bloc = context.read<MovementsBloc>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Vaciar historial'),
+          content: const Text(
+            '¿Deseas eliminar todos los movimientos? '
+            'Esta acción no se puede deshacer.',
+          ),
+          actions: [
+            // Cancelar sin eliminar movimientos.
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Cancelar'),
+            ),
+
+            // Confirmar la eliminación.
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('Vaciar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    // Vaciar solo si el usuario confirmó.
+    if (confirmed == true && !bloc.isClosed) {
+      bloc.add(const MovementsCleared());
+    }
+  }
+
+  /// Mensaje temporal para funcionalidades aún no implementadas.
+  void _showComingSoon(BuildContext context, String feature) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('$feature estará disponible próximamente.'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return RefreshIndicator(
+      onRefresh: () => _reload(context),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          // Saludo principal.
+          Text(
+            'Hola, estudiante UNSAAC',
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+
+          const SizedBox(height: 4),
+
+          Text(
+            'Este es el resumen de tus finanzas en noviembre de 2026.',
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Tarjeta del saldo con control de privacidad.
+          BlocBuilder<PrivacyCubit, PrivacyState>(
+            builder: (context, privacyState) {
+              return BalanceCard(
+                summary: summary,
+                hideBalance: privacyState.isHidden,
+                onToggleVisibility: () {
+                  context.read<PrivacyCubit>().toggle();
+                },
+              );
+            },
+          ),
+
+          const SizedBox(height: 20),
+
+          // Botones para registrar ingresos y egresos.
+          Row(
+            children: [
+              // Registrar ingreso de demostración.
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () =>
+                      _addDemoMovement(context, MovementType.income),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Ingreso'),
+                ),
+              ),
+
+              const SizedBox(width: 12),
+
+              // Registrar egreso de demostración.
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      _addDemoMovement(context, MovementType.expense),
+                  icon: const Icon(Icons.remove_rounded),
+                  label: const Text('Egreso'),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 28),
+
+          // Encabezado del historial.
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Últimos movimientos',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+
+              // Funcionalidad del historial completo.
+              TextButton(
+                onPressed: () =>
+                    _showComingSoon(context, 'El historial completo'),
+                child: const Text('Ver todos'),
+              ),
+
+              // Menú de opciones del historial.
+              PopupMenuButton<String>(
+                tooltip: 'Opciones del historial',
+                icon: const Icon(Icons.more_vert_rounded),
+
+                onSelected: (value) {
+                  if (value == 'clear') {
+                    _confirmClearMovements(context);
+                  }
+                },
+
+                itemBuilder: (context) => const [
+                  PopupMenuItem<String>(
+                    value: 'clear',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_sweep_outlined),
+                        SizedBox(width: 12),
+                        Text('Vaciar historial'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 4),
+
+          // Mostrar estado vacío o lista de movimientos.
+          if (summary.isEmpty)
+            const _EmptyMovements()
+          else
+            for (final movement in summary.movements) ...[
+              // Reconstruir el movimiento cuando cambia la privacidad.
+              BlocBuilder<PrivacyCubit, PrivacyState>(
+                builder: (context, privacyState) {
+                  return MovementTile(
+                    movement: movement,
+                    hideAmount: privacyState.isHidden,
+
+                    // Eliminar el movimiento seleccionado.
+                    onDelete: () {
+                      context.read<MovementsBloc>().add(
+                        MovementRemoved(movement.id),
+                      );
+                    },
+                  );
+                },
+              ),
+
+              const SizedBox(height: 10),
+            ],
+
+          const SizedBox(height: 12),
+
+          // Estado de conexión con Firebase.
+          FirebaseStatusCard(status: firebaseStatus),
+
+          const SizedBox(height: 16),
+
+          // Información de la aplicación.
+          Center(
+            child: Text(
+              'Datos de demostración · Wallet UNSAAC 1.0.0',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Vista de error con opción de reintento.
 class _ErrorView extends StatelessWidget {
   const _ErrorView({required this.message, required this.onRetry});
 
   final String message;
-  final Future<void> Function() onRetry;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -299,19 +424,25 @@ class _ErrorView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.cloud_off_rounded, size: 56, color: scheme.error),
+
             const SizedBox(height: 16),
+
             Text(
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
+
             const SizedBox(height: 8),
+
             Text(
               'Revisa la conexión y vuelve a intentarlo.',
               textAlign: TextAlign.center,
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
+
             const SizedBox(height: 20),
+
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
@@ -324,6 +455,7 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
+/// Vista que aparece cuando no existen movimientos.
 class _EmptyMovements extends StatelessWidget {
   const _EmptyMovements();
 
@@ -339,7 +471,9 @@ class _EmptyMovements extends StatelessWidget {
               size: 40,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
+
             const SizedBox(height: 12),
+
             const Text('Todavía no registraste movimientos.'),
           ],
         ),

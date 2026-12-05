@@ -14,6 +14,9 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_cubit.
 
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_cubit.dart';
 
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+
 /// Widget principal de Wallet UNSAAC.
 ///
 /// Configura los repositorios, el estado global del tema
@@ -71,14 +74,23 @@ class WalletApp extends StatelessWidget {
                   // Cubit encargado de la privacidad financiera.
                   BlocProvider<PrivacyCubit>(create: (_) => PrivacyCubit()),
 
-                  // Cubit encargado de consultar el saldo.
+                  // Cubit de la sesión anterior.
+                  // Se conserva temporalmente para no romper la interfaz actual.
                   BlocProvider<BalanceCubit>(
                     create: (context) =>
                         BalanceCubit(context.read<WalletRepository>()),
                   ),
+
+                  // Nuevo Bloc de la sesión 2.
+                  // Utiliza el repositorio compartido e inicia la carga.
+                  BlocProvider<MovementsBloc>(
+                    lazy: false,
+                    create: (context) => MovementsBloc(
+                      repository: context.read<WalletRepository>(),
+                    )..add(const MovementsStarted()),
+                  ),
                 ],
 
-                // Pantalla principal de Wallet UNSAAC.
                 child: WalletHomePage(firebaseStatus: firebaseStatus),
               ),
             );

@@ -11,6 +11,7 @@ class MovementTile extends StatelessWidget {
     super.key,
     required this.movement,
     this.hideAmount = false,
+    this.onDelete,
   });
 
   /// Movimiento financiero original.
@@ -18,6 +19,10 @@ class MovementTile extends StatelessWidget {
 
   /// Indica si el importe debe ocultarse.
   final bool hideAmount;
+
+  /// Acción que se ejecuta al solicitar eliminar el movimiento.
+  /// Si es null, no se muestra el botón de eliminación.
+  final VoidCallback? onDelete;
 
   /// Máscara utilizada cuando se activa la privacidad.
   static const String hiddenAmount = 'S/ ••••••';
@@ -73,11 +78,29 @@ class MovementTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
 
-        // Importe visible u oculto.
-        trailing: Text(
-          amountText,
-          key: Key('movement_amount_${movement.id}'),
-          style: TextStyle(color: accent, fontWeight: FontWeight.w600),
+        // Importe y acción opcional para eliminar el movimiento.
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              amountText,
+              key: Key('movement_amount_${movement.id}'),
+              style: TextStyle(color: accent, fontWeight: FontWeight.w600),
+            ),
+
+            // Mostrar el botón únicamente cuando exista un callback.
+            if (onDelete != null) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                key: Key('delete_movement_${movement.id}'),
+                tooltip: 'Eliminar movimiento',
+                icon: const Icon(Icons.delete_outline_rounded),
+                color: scheme.error,
+                onPressed: onDelete,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ],
         ),
       ),
     );
