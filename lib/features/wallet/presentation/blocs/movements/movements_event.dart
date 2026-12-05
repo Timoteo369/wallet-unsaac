@@ -36,6 +36,22 @@ final class MovementRemoved extends MovementsEvent {
   List<Object?> get props => [movementId];
 }
 
+/// Solicita actualizar un movimiento financiero existente.
+///
+/// El movimiento conserva su identificador original.
+/// El repositorio utilizará ese ID para encontrar y reemplazar
+/// el registro correspondiente.
+final class MovementUpdated extends MovementsEvent {
+  const MovementUpdated(this.movement);
+
+  /// Movimiento con los datos actualizados.
+  final Movement movement;
+
+  /// Permite comparar eventos por el contenido del movimiento.
+  @override
+  List<Object?> get props => [movement];
+}
+
 /// Solicita vaciar todo el historial de movimientos.
 final class MovementsCleared extends MovementsEvent {
   const MovementsCleared();

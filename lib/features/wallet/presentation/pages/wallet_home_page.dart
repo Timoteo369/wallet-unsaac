@@ -20,6 +20,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_edit_dialog.dart';
+
 /// Pantalla principal de Wallet UNSAAC.
 ///
 /// Utiliza MovementsBloc para mostrar y actualizar los movimientos.
@@ -161,6 +163,34 @@ class _MovementsView extends StatelessWidget {
     bloc.add(const MovementsStarted());
 
     await completion;
+  }
+
+  /// Abre el formulario de edición de un movimiento.
+  ///
+  /// Si el usuario guarda los cambios, envía un evento al BLoC.
+  /// La pantalla no modifica directamente el repositorio.
+  Future<void> _editMovement(BuildContext context, Movement movement) async {
+    // Obtener el BLoC antes de abrir el diálogo.
+    final bloc = context.read<MovementsBloc>();
+
+    // Mostrar el formulario con los datos actuales.
+    final updatedMovement = await showDialog<Movement>(
+      context: context,
+      builder: (dialogContext) {
+        return MovementEditDialog(movement: movement);
+      },
+    );
+
+    // No modificar nada si el usuario cancela,
+    // cierra el diálogo o no realiza cambios.
+    if (!context.mounted ||
+        updatedMovement == null ||
+        updatedMovement == movement) {
+      return;
+    }
+
+    // Solicitar la actualización mediante el BLoC.
+    bloc.add(MovementUpdated(updatedMovement));
   }
 
   /// Registra un movimiento financiero de demostración.
@@ -370,6 +400,11 @@ class _MovementsView extends StatelessWidget {
                   return MovementTile(
                     movement: movement,
                     hideAmount: privacyState.isHidden,
+
+                    // Abrir el formulario de edición del movimiento.
+                    onEdit: () {
+                      _editMovement(context, movement);
+                    },
 
                     // Eliminar el movimiento seleccionado.
                     onDelete: () {

@@ -65,6 +65,26 @@ class _FakeWalletRepository implements WalletRepository {
     return _summary;
   }
 
+  /// Actualiza un movimiento conservando su posición.
+  ///
+  /// Permite verificar las operaciones de edición del BLoC.
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    // Localizar el movimiento por su identificador.
+    final index = _movements.indexWhere((item) => item.id == movement.id);
+
+    // Simular un error cuando no existe el movimiento.
+    if (index == -1) {
+      throw Exception('No existe el movimiento con ID ${movement.id}');
+    }
+
+    // Reemplazar el movimiento en su posición original.
+    _movements[index] = movement;
+
+    // Devolver el resumen actualizado.
+    return _summary;
+  }
+
   @override
   Future<WalletSummary> clearMovements() async {
     // Simular un error al vaciar el historial.
@@ -237,6 +257,51 @@ void main() {
         const MovementsLoading(),
         MovementsReady(WalletSummary(movements: [ingreso])),
       ],
+    );
+
+    // PRUEBA 10: ACTUALIZAR UN MOVIMIENTO EXISTENTE.
+    final egresoCorregido = egreso.copyWith(
+      title: 'Egreso corregido',
+      amount: 15.50,
+    );
+
+    blocTest<MovementsBloc, MovementsState>(
+      'Actualiza un movimiento sin cambiar ID, posición ni cantidad',
+
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(initialMovements: [ingreso, egreso]),
+      ),
+
+      // Solicitar la actualización del segundo movimiento.
+      act: (bloc) => bloc.add(MovementUpdated(egresoCorregido)),
+
+      // Comprobar que el BLoC emite el resumen actualizado.
+      expect: () => [
+        MovementsReady(WalletSummary(movements: [ingreso, egresoCorregido])),
+      ],
+
+      // Verificar los criterios de aceptación del reto.
+      verify: (bloc) {
+        final state = bloc.state;
+        expect(state, isA<MovementsReady>());
+
+        final summary = (state as MovementsReady).summary;
+
+        // No se crean movimientos duplicados.
+        expect(summary.movements.length, 2);
+
+        // El primer movimiento conserva su posición.
+        expect(summary.movements[0], ingreso);
+
+        // El movimiento editado conserva su ID y posición.
+        expect(summary.movements[1].id, egreso.id);
+        expect(summary.movements[1].title, 'Egreso corregido');
+        expect(summary.movements[1].amount, 15.50);
+
+        // Saldo original: 100.00 - 25.50 = 74.50
+        // Saldo actualizado: 100.00 - 15.50 = 84.50
+        expect(summary.balance, 84.50);
+      },
     );
   });
 }

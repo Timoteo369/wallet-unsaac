@@ -20,6 +20,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementsStarted>(_onStarted);
     on<MovementAdded>(_onAdded);
     on<MovementRemoved>(_onRemoved);
+    on<MovementUpdated>(_onUpdated);
     on<MovementsCleared>(_onCleared);
   }
 
@@ -36,6 +37,10 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       'No se pudo eliminar el movimiento.';
 
   static const String clearFailureMessage = 'No se pudo vaciar el historial.';
+
+  /// Mensaje mostrado cuando falla la edición de un movimiento.
+  static const String updateFailureMessage =
+      'No se pudo actualizar el movimiento.';
 
   /// Procesa la carga inicial de los movimientos.
   Future<void> _onStarted(
@@ -64,6 +69,19 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       emit,
       removeFailureMessage,
       () => _repository.removeMovement(event.movementId),
+    );
+  }
+
+  /// Procesa la solicitud de edición de un movimiento.
+  ///
+  /// Envía el movimiento actualizado al repositorio.
+  /// Si la operación funciona, emite MovementsReady
+  /// con el nuevo resumen financiero.
+  Future<void> _onUpdated(MovementUpdated event, Emitter<MovementsState> emit) {
+    return _execute(
+      emit,
+      updateFailureMessage,
+      () => _repository.updateMovement(event.movement),
     );
   }
 

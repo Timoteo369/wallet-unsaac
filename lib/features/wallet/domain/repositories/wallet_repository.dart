@@ -21,6 +21,12 @@ abstract interface class WalletRepository {
   /// Devuelve el resumen actualizado.
   Future<WalletSummary> removeMovement(String movementId);
 
+  /// Actualiza un movimiento existente conservando su identificador.
+  ///
+  /// La implementación debe localizar el movimiento mediante su ID,
+  /// reemplazarlo sin alterar su posición y devolver el resumen actualizado.
+  Future<WalletSummary> updateMovement(Movement movement);
+
   /// Elimina todos los movimientos del historial.
   ///
   /// Devuelve el resumen actualizado, sin movimientos.
