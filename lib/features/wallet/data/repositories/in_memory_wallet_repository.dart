@@ -45,6 +45,30 @@ class InMemoryWalletRepository implements WalletRepository {
     return _snapshot();
   }
 
+  /// Actualiza un movimiento existente utilizando su identificador.
+  ///
+  /// Mantiene la posición del movimiento dentro del historial
+  /// y devuelve un resumen financiero actualizado.
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    // Simular la latencia de una operación de almacenamiento.
+    await _simulateNetwork();
+
+    // Buscar la posición del movimiento mediante su identificador.
+    final index = _movements.indexWhere((item) => item.id == movement.id);
+
+    // Evitar modificar el historial si el movimiento no existe.
+    if (index == -1) {
+      throw Exception('No se encontró el movimiento con ID ${movement.id}');
+    }
+
+    // Reemplazar el movimiento en su posición original.
+    _movements[index] = movement;
+
+    // Devolver una copia inmutable del resumen actualizado.
+    return _snapshot();
+  }
+
   /// Vacía completamente el historial de movimientos.
   @override
   Future<WalletSummary> clearMovements() async {

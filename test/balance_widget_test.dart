@@ -35,6 +35,12 @@ abstract class ReadOnlyWalletRepository implements WalletRepository {
     throw UnsupportedError('Operación no admitida en esta prueba.');
   }
 
+  /// Operación no utilizada por los widgets de consulta.
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    throw UnsupportedError('Operación no admitida en esta prueba.');
+  }
+
   @override
   Future<WalletSummary> clearMovements() async {
     throw UnsupportedError('Operación no admitida en esta prueba.');

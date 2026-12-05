@@ -33,6 +33,27 @@ class Movement extends Equatable {
   /// Devuelve el monto con signo según el tipo.
   double get signedAmount => isIncome ? amount : -amount;
 
+  /// Crea un movimiento actualizado conservando su identificador.
+  ///
+  /// Los campos que no se proporcionan mantienen su valor original.
+  /// El id no se puede modificar mediante copyWith.
+  Movement copyWith({
+    String? title,
+    String? category,
+    double? amount,
+    MovementType? type,
+    DateTime? date,
+  }) {
+    return Movement(
+      id: id,
+      title: title ?? this.title,
+      category: category ?? this.category,
+      amount: amount ?? this.amount,
+      type: type ?? this.type,
+      date: date ?? this.date,
+    );
+  }
+
   /// Atributos que participan en la comparación por valor.
   @override
   List<Object?> get props => [id, title, category, amount, type, date];

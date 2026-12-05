@@ -399,3 +399,63 @@ El código y sus decisiones técnicas deben poder explicarse y defenderse durant
 Proyecto desarrollado con fines académicos en la Escuela Profesional de Ingeniería Informática y de Sistemas de la UNSAAC.
 
 El código de la sesión 2 se encuentra en la rama `sesion-02`.
+
+
+## Reto 1: Edición de movimientos
+
+### Objetivo
+
+Permitir corregir el título y el monto de un movimiento financiero
+sin eliminarlo ni registrarlo nuevamente.
+
+### Funcionalidades implementadas
+
+- `Movement.copyWith()` permite crear una versión actualizada del movimiento sin cambiar su ID.
+- `MovementUpdated` representa una solicitud de edición.
+- `WalletRepository.updateMovement()` amplía el contrato del dominio.
+- `InMemoryWalletRepository` reemplaza el movimiento por su ID, conservando su posición.
+- `MovementsBloc` procesa el evento y emite un resumen financiero actualizado.
+- `MovementTile` incorpora una acción de edición.
+- `MovementEditDialog` permite modificar el título y el monto con validaciones.
+
+### Decisiones de diseño
+
+**1. Conservación de la identidad del movimiento**
+
+Se utiliza `copyWith()` sin permitir modificar el identificador.
+El repositorio busca el movimiento mediante su ID y lo reemplaza en
+la misma posición. Esto evita duplicados y conserva el orden del historial.
+
+**2. Separación entre interfaz y lógica de negocio**
+
+El formulario únicamente valida los datos y devuelve un movimiento
+actualizado. La pantalla envía `MovementUpdated` al BLoC, que delega
+la operación al repositorio. El saldo se recalcula en `WalletSummary`,
+no en la interfaz.
+
+**3. Validación de entradas**
+
+El formulario exige un título no vacío y un monto numérico, finito
+y mayor que cero. Si el usuario cancela, no se envía ningún evento
+de actualización.
+
+### Pruebas y verificaciones
+
+Se incorporaron pruebas para:
+
+- `Movement.copyWith()`.
+- Actualización mediante `MovementsBloc`.
+- Actualización del repositorio y manejo de identificadores inexistentes.
+- Guardado, cancelación y validaciones del formulario.
+
+Resultados de verificación:
+
+- `flutter test`: 62 pruebas aprobadas.
+- `flutter analyze`: sin problemas.
+- Compilación Android de depuración: exitosa.
+- Verificación manual en el emulador Pixel 4: edición de ingresos,
+  edición de egresos y recálculo del saldo correctos.
+
+### Rama de desarrollo
+
+`reto-1`

@@ -57,6 +57,12 @@ class FakeWalletRepository implements WalletRepository {
     throw UnsupportedError('Esta prueba solo admite consultas.');
   }
 
+  /// La edición no forma parte de las pruebas de BalanceCubit.
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    throw UnsupportedError('Esta prueba solo admite consultas.');
+  }
+
   @override
   Future<WalletSummary> clearMovements() async {
     throw UnsupportedError('Esta prueba solo admite consultas.');
