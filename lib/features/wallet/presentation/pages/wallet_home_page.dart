@@ -113,30 +113,81 @@ class WalletHomePage extends StatelessWidget {
       ),
 
       // Escuchar los estados del BLoC de movimientos.
-      body: BlocBuilder<MovementsBloc, MovementsState>(
-        builder: (context, state) {
-          return switch (state) {
-            // Estado inicial o de carga.
-            MovementsInitial() || MovementsLoading() => const Center(
-              child: CircularProgressIndicator(),
-            ),
 
-            // Estado de error con posibilidad de reintento.
-            MovementsFailure(:final message) => _ErrorView(
-              message: message,
-              onRetry: () {
-                context.read<MovementsBloc>().add(const MovementsStarted());
-              },
-            ),
+      // Escuchar los errores y actualizar la interfaz por separado.
+      body: BlocListener<MovementsBloc, MovementsState>(
+        // Escuchar únicamente errores nuevos.
+        // Evita presentar repetidamente el mismo mensaje.
+        listenWhen: (previous, current) =>
+            current is MovementsFailure && previous != current,
 
-            // Estado exitoso: mostrar el resumen financiero.
-            MovementsReady(:final summary, :final isSaving) => _MovementsView(
-              summary: summary,
-              isSaving: isSaving,
-              firebaseStatus: firebaseStatus,
+        listener: (context, state) {
+          if (state is! MovementsFailure) return;
+
+          // Obtener el gestor de notificaciones de la pantalla.
+          final messenger = ScaffoldMessenger.of(context);
+
+          // Evitar acumular mensajes anteriores.
+          messenger.clearSnackBars();
+
+          // Mostrar el error con una acción de reintento.
+          messenger.showSnackBar(
+            SnackBar(
+              key: const Key('movement_error_snackbar'),
+              content: Text(state.message),
+              behavior: SnackBarBehavior.floating,
+              action: SnackBarAction(
+                label: 'Reintentar',
+                onPressed: () {
+                  // Ocultar el error anterior.
+                  messenger.hideCurrentSnackBar();
+
+                  // Solicitar una nueva carga.
+                  context.read<MovementsBloc>().add(const MovementsStarted());
+                },
+              ),
             ),
-          };
+          );
         },
+
+        // BlocBuilder se encarga exclusivamente de construir la vista.
+        child: BlocBuilder<MovementsBloc, MovementsState>(
+          builder: (context, state) {
+            return switch (state) {
+              // Estado inicial o de carga.
+              MovementsInitial() || MovementsLoading() => const Center(
+                child: CircularProgressIndicator(),
+              ),
+
+              // Cuando falla la carga inicial, no hay resumen
+              // disponible y se conserva la pantalla de error.
+              //
+              // Si ya existía un resumen, se mantiene el historial.
+              MovementsFailure(:final message, :final summary) =>
+                summary == null
+                    ? _ErrorView(
+                        message: message,
+                        onRetry: () {
+                          context.read<MovementsBloc>().add(
+                            const MovementsStarted(),
+                          );
+                        },
+                      )
+                    : _MovementsView(
+                        summary: summary,
+                        isSaving: false,
+                        firebaseStatus: firebaseStatus,
+                      ),
+
+              // Estado exitoso: mostrar el resumen financiero.
+              MovementsReady(:final summary, :final isSaving) => _MovementsView(
+                summary: summary,
+                isSaving: isSaving,
+                firebaseStatus: firebaseStatus,
+              ),
+            };
+          },
+        ),
       ),
     );
   }

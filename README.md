@@ -529,3 +529,92 @@ Resultados:
 ### Rama de desarrollo
 
 `reto-2`
+
+
+## Reto 3: Error visible y reintento
+
+### Objetivo
+
+Mejorar el manejo de errores de Wallet UNSAAC para informar al
+usuario sobre operaciones fallidas sin perder el historial
+financiero previamente cargado.
+
+### Funcionalidades implementadas
+
+- Se amplió `MovementsFailure` para conservar opcionalmente el
+  último `WalletSummary` disponible.
+- `MovementsBloc` conserva el resumen anterior cuando falla
+  una operación de registro, eliminación, edición o vaciado.
+- Las recargas también conservan el resumen previo cuando fallan.
+- Se implementó `BlocListener` para escuchar los nuevos errores.
+- Se muestra un `SnackBar` con el mensaje correspondiente y una
+  acción "Reintentar".
+- Los errores de carga inicial mantienen la pantalla de error.
+- Los errores de operaciones sobre un historial existente
+  conservan el saldo y los movimientos visibles.
+- `WalletApp` permite inyectar un `WalletRepository` para pruebas.
+
+### Decisiones de diseño
+
+**1. Conservación del historial**
+
+`MovementsFailure` incorpora un atributo opcional `summary`.
+Cuando existe información financiera previa, el BLoC la conserva
+para evitar que un error elimine temporalmente el contexto visual.
+
+Cuando no existe un resumen previo, como durante una carga inicial
+fallida, se mantiene la pantalla de error.
+
+**2. Separación de responsabilidades**
+
+`BlocBuilder` construye la interfaz según el estado del BLoC,
+mientras que `BlocListener` gestiona las notificaciones.
+
+La lógica de acceso a los datos continúa dentro del repositorio
+y del BLoC, no en la pantalla.
+
+**3. Control de notificaciones**
+
+Se utiliza `listenWhen` para reaccionar únicamente a estados
+`MovementsFailure` nuevos y diferentes del estado anterior.
+
+El `ScaffoldMessenger` elimina notificaciones anteriores antes
+de mostrar un nuevo error.
+
+**4. Estrategia de reintento**
+
+La acción "Reintentar" envía `MovementsStarted`, solicitando
+una nueva consulta del repositorio.
+
+Se conserva este comportamiento para evitar duplicar operaciones
+de escritura cuando se desconoce si llegaron a completarse.
+
+**5. Inyección de dependencias**
+
+`WalletApp` acepta un repositorio opcional. En ejecución normal
+utiliza `InMemoryWalletRepository`; en las pruebas recibe
+implementaciones simuladas que permiten provocar errores
+controlados sin utilizar servicios externos.
+
+### Pruebas y verificaciones
+
+Se verificaron los siguientes comportamientos:
+
+- Conservación del historial ante errores de registro.
+- Conservación del historial ante errores de eliminación.
+- Conservación del resumen durante una recarga fallida.
+- Aparición de un único `SnackBar` ante un fallo simulado.
+- Funcionamiento del botón "Reintentar".
+- Consulta del repositorio después del reintento.
+- Conservación del saldo y ausencia de movimientos duplicados.
+
+Resultados:
+
+- `flutter test`: 73 pruebas aprobadas.
+- `flutter analyze`: sin problemas.
+- Pruebas de interfaz realizadas con repositorios simulados,
+  sin conexión de red.
+
+### Rama de desarrollo
+
+`reto-3`

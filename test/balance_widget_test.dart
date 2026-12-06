@@ -180,16 +180,30 @@ void main() {
 
       // La primera consulta falla.
       expect(repository.callCount, 1);
-
-      // Debe mostrarse el mensaje de error.
+      // El error de carga inicial debe mostrarse en la pantalla
+      // y también mediante el SnackBar.
       expect(
         find.text('No se pudieron cargar los movimientos.'),
+        findsNWidgets(2),
+      );
+
+      // Verificar específicamente que el SnackBar muestra el error.
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('No se pudieron cargar los movimientos.'),
+        ),
         findsOneWidget,
       );
 
-      // Debe aparecer el botón para reintentar.
-      final retryButton = find.text('Reintentar');
+      // Localizar exclusivamente el botón Reintentar del SnackBar.
+      // La pantalla de error también tiene un botón con el mismo texto.
+      final retryButton = find.descendant(
+        of: find.byKey(const Key('movement_error_snackbar')),
+        matching: find.text('Reintentar'),
+      );
 
+      // Debe existir una sola acción de reintento en el SnackBar.
       expect(retryButton, findsOneWidget);
 
       // Simular que el usuario presiona Reintentar.

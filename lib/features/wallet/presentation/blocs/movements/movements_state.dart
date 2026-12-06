@@ -54,15 +54,31 @@ final class MovementsReady extends MovementsState {
   List<Object?> get props => [summary, isSaving];
 }
 
-/// Representa una operación fallida.
+/// Representa el fallo de una operación financiera.
 ///
-/// Guarda un mensaje comprensible para mostrar al usuario,
-/// en lugar de exponer la excepción técnica directamente.
+/// Conserva un mensaje comprensible para el usuario.
+///
+/// Cuando existe un resumen previo, lo mantiene disponible
+/// para que la interfaz no pierda el historial durante un error.
+///
+/// Si summary es null, significa que no hay un historial
+/// disponible para mostrar, como sucede cuando falla
+/// la carga inicial.
 final class MovementsFailure extends MovementsState {
-  const MovementsFailure(this.message);
+  const MovementsFailure(this.message, {this.summary});
 
+  /// Mensaje de error que se presentará al usuario.
   final String message;
 
+  /// Último resumen financiero disponible.
+  ///
+  /// Es null si todavía no se cargaron movimientos.
+  final WalletSummary? summary;
+
+  /// Indica si podemos conservar el historial en pantalla.
+  bool get hasPreviousSummary => summary != null;
+
+  /// Compara tanto el mensaje como el resumen conservado.
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, summary];
 }
