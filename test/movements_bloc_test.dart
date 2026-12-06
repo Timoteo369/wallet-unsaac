@@ -411,7 +411,10 @@ void main() {
           isSaving: true,
         ),
 
-        const MovementsFailure(MovementsBloc.addFailureMessage),
+        MovementsFailure(
+          MovementsBloc.addFailureMessage,
+          summary: WalletSummary(movements: [ingreso, egreso]),
+        ),
       ],
 
       // Verificar el estado final.
@@ -421,6 +424,156 @@ void main() {
         final failure = bloc.state as MovementsFailure;
 
         expect(failure.message, MovementsBloc.addFailureMessage);
+      },
+    );
+
+    // PRUEBA 13: CONSERVAR EL HISTORIAL SI FALLA UN REGISTRO.
+    blocTest<MovementsBloc, MovementsState>(
+      'Conserva el resumen anterior cuando falla un registro',
+
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(
+          initialMovements: [ingreso, egreso],
+          failToAdd: true,
+        ),
+      ),
+
+      // Simular una pantalla que ya tiene movimientos.
+      seed: () => MovementsReady(WalletSummary(movements: [ingreso, egreso])),
+
+      // Solicitar el registro de otro movimiento.
+      act: (bloc) {
+        final nuevo = Movement(
+          id: 'mov_error_002',
+          title: 'Ingreso no registrado',
+          category: 'Trabajo',
+          amount: 50.00,
+          type: MovementType.income,
+          date: DateTime(2026, 12, 5),
+        );
+
+        bloc.add(MovementAdded(nuevo));
+      },
+
+      expect: () => [
+        // La lista permanece disponible durante el guardado.
+        MovementsReady(
+          WalletSummary(movements: [ingreso, egreso]),
+          isSaving: true,
+        ),
+
+        // El error conserva el resumen anterior.
+        MovementsFailure(
+          MovementsBloc.addFailureMessage,
+          summary: WalletSummary(movements: [ingreso, egreso]),
+        ),
+      ],
+
+      verify: (bloc) {
+        final failure = bloc.state as MovementsFailure;
+
+        expect(failure.hasPreviousSummary, isTrue);
+        expect(failure.summary, isNotNull);
+
+        // Los movimientos originales siguen disponibles.
+        expect(failure.summary!.movements.length, 2);
+        expect(failure.summary!.movements[0], ingreso);
+        expect(failure.summary!.movements[1], egreso);
+
+        // No aparece el movimiento cuyo registro falló.
+        expect(
+          failure.summary!.movements.any(
+            (movement) => movement.id == 'mov_error_002',
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    // PRUEBA 14: CONSERVAR EL HISTORIAL SI FALLA UNA ELIMINACIÓN.
+    blocTest<MovementsBloc, MovementsState>(
+      'Conserva los movimientos cuando falla una eliminación',
+
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(
+          initialMovements: [ingreso, egreso],
+          failToRemove: true,
+        ),
+      ),
+
+      seed: () => MovementsReady(WalletSummary(movements: [ingreso, egreso])),
+
+      // Intentar eliminar el egreso.
+      act: (bloc) => bloc.add(MovementRemoved(egreso.id)),
+
+      expect: () => [
+        MovementsFailure(
+          MovementsBloc.removeFailureMessage,
+          summary: WalletSummary(movements: [ingreso, egreso]),
+        ),
+      ],
+
+      verify: (bloc) {
+        final failure = bloc.state as MovementsFailure;
+
+        expect(failure.hasPreviousSummary, isTrue);
+        expect(failure.summary, isNotNull);
+
+        // La eliminación falló: ambos movimientos permanecen.
+        expect(failure.summary!.movements.length, 2);
+        expect(failure.summary!.movements[0], ingreso);
+        expect(failure.summary!.movements[1], egreso);
+      },
+    );
+
+    // PRUEBA 15: CONSERVAR EL RESUMEN SI FALLA UNA RECARGA.
+    blocTest<MovementsBloc, MovementsState>(
+      'Conserva el historial anterior cuando falla una recarga',
+
+      // Simular un repositorio cuya consulta falla.
+      build: () => MovementsBloc(
+        repository: _FakeWalletRepository(
+          initialMovements: [ingreso, egreso],
+          failToLoad: true,
+        ),
+      ),
+
+      // Simular que la aplicación ya mostraba movimientos.
+      seed: () => MovementsReady(WalletSummary(movements: [ingreso, egreso])),
+
+      // Solicitar una nueva carga.
+      act: (bloc) => bloc.add(const MovementsStarted()),
+
+      // Verificar la secuencia exacta.
+      expect: () => [
+        // Primero se informa que comenzó la recarga.
+        const MovementsLoading(),
+
+        // La consulta falla, pero conserva el resumen previo.
+        MovementsFailure(
+          MovementsBloc.loadFailureMessage,
+          summary: WalletSummary(movements: [ingreso, egreso]),
+        ),
+      ],
+
+      // Comprobar que los datos anteriores siguen disponibles.
+      verify: (bloc) {
+        expect(bloc.state, isA<MovementsFailure>());
+
+        final failure = bloc.state as MovementsFailure;
+
+        expect(failure.hasPreviousSummary, isTrue);
+        expect(failure.summary, isNotNull);
+
+        // Los dos movimientos siguen disponibles.
+        expect(failure.summary!.movements.length, 2);
+        expect(failure.summary!.movements[0], ingreso);
+        expect(failure.summary!.movements[1], egreso);
+
+        // El saldo debe conservar su valor original.
+        final expectedSummary = WalletSummary(movements: [ingreso, egreso]);
+
+        expect(failure.summary!.balance, expectedSummary.balance);
       },
     );
   });

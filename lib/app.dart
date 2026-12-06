@@ -21,27 +21,37 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 ///
 /// Configura los repositorios, el estado global del tema
 /// y la interfaz principal de la aplicación.
+
 class WalletApp extends StatelessWidget {
   const WalletApp({
     super.key,
     required this.firebaseStatus,
     this.initialThemeMode = ThemeMode.system,
+    this.repository,
   });
 
   /// Estado de conexión con Firebase.
   final FirebaseStatus firebaseStatus;
 
   /// Modo de tema recuperado al iniciar la aplicación.
-  ///
-  /// Si no se proporciona, se utiliza ThemeMode.system.
   final ThemeMode initialThemeMode;
+
+  /// Repositorio opcional para inyección de dependencias.
+  ///
+  /// Si es null, WalletApp utiliza el repositorio en memoria.
+  /// En las pruebas se puede proporcionar un repositorio simulado.
+  final WalletRepository? repository;
 
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
       providers: [
+        // Utilizar el repositorio inyectado cuando esté disponible.
+        //
+        // En ejecución normal se mantiene el repositorio original.
+        // En pruebas se puede proporcionar un repositorio simulado.
         RepositoryProvider<WalletRepository>(
-          create: (_) => InMemoryWalletRepository(),
+          create: (_) => repository ?? InMemoryWalletRepository(),
         ),
       ],
 

@@ -5,17 +5,18 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
-/// Bloc que administra los movimientos de Wallet UNSAAC.
+/// BLoC que administra los movimientos de Wallet UNSAAC.
 ///
-/// Recibe eventos, consulta el repositorio y emite estados.
+/// Recibe eventos, ejecuta operaciones mediante el repositorio
+/// y emite estados que representan el resultado de cada operación.
+///
 /// No depende de widgets, BuildContext ni Firebase.
 class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
-  // Conservamos el parámetro público y el atributo privado.
   /// Constructor público utilizado por la aplicación y las pruebas.
   MovementsBloc({required WalletRepository repository})
     : this._internal(repository);
 
-  /// Constructor interno que inicializa la dependencia.
+  /// Inicializa el BLoC y registra los manejadores de eventos.
   MovementsBloc._internal(this._repository) : super(const MovementsInitial()) {
     on<MovementsStarted>(_onStarted);
     on<MovementAdded>(_onAdded);
@@ -27,7 +28,10 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   /// Repositorio recibido mediante inyección de dependencias.
   final WalletRepository _repository;
 
-  /// Mensajes estables para mostrar errores al usuario.
+  // ============================================================
+  // MENSAJES DE ERROR
+  // ============================================================
+
   static const String loadFailureMessage =
       'No se pudieron cargar los movimientos.';
 
@@ -36,43 +40,82 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   static const String removeFailureMessage =
       'No se pudo eliminar el movimiento.';
 
-  static const String clearFailureMessage = 'No se pudo vaciar el historial.';
-
-  /// Mensaje mostrado cuando falla la edición de un movimiento.
   static const String updateFailureMessage =
       'No se pudo actualizar el movimiento.';
 
-  /// Procesa la carga inicial de los movimientos.
+  static const String clearFailureMessage = 'No se pudo vaciar el historial.';
+
+  // ============================================================
+  // RECUPERACIÓN DEL RESUMEN ANTERIOR
+  // ============================================================
+
+  /// Obtiene el último resumen disponible dentro de un estado.
+  ///
+  /// - Ready: contiene el resumen financiero actual.
+  /// - Failure: puede conservar el resumen anterior.
+  /// - Initial o Loading: no contienen un resumen.
+  ///
+  /// Esta función evita duplicar la lógica de recuperación.
+  WalletSummary? _getPreviousSummary(MovementsState currentState) {
+    return switch (currentState) {
+      MovementsReady(:final summary) => summary,
+      MovementsFailure(:final summary) => summary,
+      _ => null,
+    };
+  }
+
+  // ============================================================
+  // CARGA DE MOVIMIENTOS
+  // ============================================================
+
+  /// Carga o vuelve a cargar los movimientos financieros.
+  ///
+  /// Conserva el último resumen ANTES de emitir Loading.
+  /// Así, si la consulta falla, se pueden recuperar los datos
+  /// que estaban disponibles previamente.
   Future<void> _onStarted(
     MovementsStarted event,
     Emitter<MovementsState> emit,
   ) async {
     if (emit.isDone) return;
 
+    // Recuperar los datos anteriores antes de cambiar el estado.
+    final previousSummary = _getPreviousSummary(state);
+
+    // Informar que comenzó la carga.
     emit(const MovementsLoading());
 
-    await _execute(emit, loadFailureMessage, _repository.loadSummary);
+    // Ejecutar la consulta conservando el resumen anterior.
+    await _execute(
+      emit,
+      loadFailureMessage,
+      _repository.loadSummary,
+      previousSummary: previousSummary,
+    );
   }
 
-  /// Procesa el registro de un movimiento financiero.
+  // ============================================================
+  // REGISTRO DE MOVIMIENTOS
+  // ============================================================
+
+  /// Registra un nuevo movimiento financiero.
   ///
-  /// Cuando existe un resumen disponible, activa el indicador
-  /// de guardado sin ocultar los movimientos actuales.
+  /// Si ya existe un resumen disponible, activa el indicador
+  /// de guardado sin ocultar el saldo ni el historial.
   Future<void> _onAdded(MovementAdded event, Emitter<MovementsState> emit) {
     final currentState = state;
 
-    // Mostrar el estado de guardado únicamente si
-    // ya existe un resumen financiero disponible.
+    // Evitar emitir nuevamente el mismo estado de guardado.
     if (currentState is MovementsReady && !currentState.isSaving) {
       emit(currentState.copyWith(isSaving: true));
     }
 
-    // Registrar el movimiento mediante el repositorio.
+    // Delegar el registro al repositorio.
     //
-    // _execute emite MovementsReady con el resumen actualizado
-    // e isSaving: false cuando la operación termina correctamente.
+    // Si termina correctamente, _execute emite Ready con
+    // isSaving: false y el resumen actualizado.
     //
-    // Si ocurre una excepción, emite MovementsFailure.
+    // Si falla, conserva el resumen previo.
     return _execute(
       emit,
       addFailureMessage,
@@ -80,7 +123,13 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-  /// Procesa la eliminación de un movimiento.
+  // ============================================================
+  // ELIMINACIÓN DE MOVIMIENTOS
+  // ============================================================
+
+  /// Elimina un movimiento utilizando su identificador.
+  ///
+  /// Si la operación falla, el resumen anterior se conserva.
   Future<void> _onRemoved(MovementRemoved event, Emitter<MovementsState> emit) {
     return _execute(
       emit,
@@ -89,11 +138,14 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-  /// Procesa la solicitud de edición de un movimiento.
+  // ============================================================
+  // EDICIÓN DE MOVIMIENTOS
+  // ============================================================
+
+  /// Actualiza un movimiento financiero existente.
   ///
-  /// Envía el movimiento actualizado al repositorio.
-  /// Si la operación funciona, emite MovementsReady
-  /// con el nuevo resumen financiero.
+  /// El repositorio lo reemplaza por su identificador sin
+  /// modificar su posición en el historial.
   Future<void> _onUpdated(MovementUpdated event, Emitter<MovementsState> emit) {
     return _execute(
       emit,
@@ -102,7 +154,13 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-  /// Procesa la limpieza de todos los movimientos.
+  // ============================================================
+  // VACIADO DEL HISTORIAL
+  // ============================================================
+
+  /// Elimina todos los movimientos financieros.
+  ///
+  /// Si ocurre un error, conserva el resumen anterior.
   Future<void> _onCleared(
     MovementsCleared event,
     Emitter<MovementsState> emit,
@@ -110,27 +168,48 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     return _execute(emit, clearFailureMessage, _repository.clearMovements);
   }
 
-  /// Ejecuta una operación y emite el estado correspondiente.
+  // ============================================================
+  // EJECUCIÓN CENTRALIZADA DE OPERACIONES
+  // ============================================================
+
+  /// Ejecuta una operación financiera y administra sus estados.
   ///
-  /// Centraliza el manejo de resultados y excepciones.
-  /// emit.isDone evita emitir después de finalizar el manejador.
+  /// En caso de éxito:
+  ///   Emite MovementsReady con el resumen actualizado.
+  ///
+  /// En caso de error:
+  ///   Emite MovementsFailure con el mensaje correspondiente
+  ///   y conserva el último resumen disponible.
+  ///
+  /// previousSummary permite conservar los datos cuando
+  /// el estado cambia previamente a MovementsLoading.
   Future<void> _execute(
     Emitter<MovementsState> emit,
     String failureMessage,
-    Future<WalletSummary> Function() operation,
-  ) async {
+    Future<WalletSummary> Function() operation, {
+    WalletSummary? previousSummary,
+  }) async {
     if (emit.isDone) return;
 
-    try {
-      final summary = await operation();
+    // Utilizar el resumen recibido o recuperarlo del estado actual.
+    final availableSummary = previousSummary ?? _getPreviousSummary(state);
 
+    try {
+      // Ejecutar la operación solicitada al repositorio.
+      final updatedSummary = await operation();
+
+      // Evitar emisiones posteriores al cierre del manejador.
       if (emit.isDone) return;
 
-      emit(MovementsReady(summary));
+      // Operación exitosa.
+      //
+      // isSaving vuelve a false por su valor predeterminado.
+      emit(MovementsReady(updatedSummary));
     } on Exception {
       if (emit.isDone) return;
 
-      emit(MovementsFailure(failureMessage));
+      // Comunicar el error sin descartar los datos disponibles.
+      emit(MovementsFailure(failureMessage, summary: availableSummary));
     }
   }
 }
