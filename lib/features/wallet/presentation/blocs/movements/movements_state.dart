@@ -1,6 +1,22 @@
 import 'package:equatable/equatable.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+
+/// Filtro de presentación para la lista de movimientos.
+///
+/// No modifica el resumen financiero ni sus cálculos.
+enum MovementFilter {
+  /// Mostrar ingresos y egresos.
+  all,
+
+  /// Mostrar únicamente los ingresos.
+  income,
+
+  /// Mostrar únicamente los egresos.
+  expense,
+}
+
 /// Clase base de los estados de MovementsBloc.
 ///
 /// La jerarquía sealed garantiza que el Bloc esté
@@ -28,57 +44,95 @@ final class MovementsLoading extends MovementsState {
 
 /// Estado que contiene el resumen financiero disponible.
 ///
-/// Permite indicar si se está guardando un movimiento
-/// sin ocultar el saldo ni la lista de movimientos.
+/// Permite controlar el guardado de movimientos y aplicar
+/// filtros de presentación sin modificar los datos originales.
 final class MovementsReady extends MovementsState {
-  const MovementsReady(this.summary, {this.isSaving = false});
+  const MovementsReady(
+    this.summary, {
+    this.isSaving = false,
+    this.filter = MovementFilter.all,
+  });
 
-  /// Resumen financiero actual.
+  /// Resumen financiero completo.
+  ///
+  /// Los cálculos de ingresos, egresos y saldo total
+  /// siempre utilizan todos los movimientos.
   final WalletSummary summary;
 
-  /// Indica si existe una operación de guardado en curso.
+  /// Indica si se está registrando un movimiento.
   final bool isSaving;
 
-  /// Crea un nuevo estado conservando los valores
-  /// que no necesitan modificarse.
-  MovementsReady copyWith({WalletSummary? summary, bool? isSaving}) {
+  /// Filtro seleccionado por el usuario.
+  final MovementFilter filter;
+
+  /// Devuelve únicamente los movimientos que cumplen
+  /// con el filtro seleccionado.
+  ///
+  /// No modifica los movimientos originales ni el saldo.
+  /// La lista resultante es de solo lectura.
+  List<Movement> get visibleMovements {
+    final movements = summary.movements;
+
+    return List<Movement>.unmodifiable(switch (filter) {
+      // Mostrar todos los movimientos.
+      MovementFilter.all => movements,
+
+      // Mostrar únicamente los ingresos.
+      MovementFilter.income => movements.where((movement) => movement.isIncome),
+
+      // Mostrar únicamente los egresos.
+      MovementFilter.expense => movements.where(
+        (movement) => !movement.isIncome,
+      ),
+    });
+  }
+
+  /// Crea un nuevo estado conservando las propiedades
+  /// que no necesitan actualizarse.
+  ///
+  /// Permite modificar el resumen, el indicador de guardado
+  /// o el filtro sin alterar el estado original.
+  MovementsReady copyWith({
+    WalletSummary? summary,
+    bool? isSaving,
+    MovementFilter? filter,
+  }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
+      filter: filter ?? this.filter,
     );
   }
 
-  /// La comparación debe considerar tanto el resumen
-  /// como el estado del guardado.
+  /// Equatable considera los datos financieros,
+  /// el estado de guardado y el filtro seleccionado.
   @override
-  List<Object?> get props => [summary, isSaving];
+  List<Object?> get props => [summary, isSaving, filter];
 }
 
-/// Representa el fallo de una operación financiera.
+/// Representa un error durante una operación de movimientos.
 ///
-/// Conserva un mensaje comprensible para el usuario.
-///
-/// Cuando existe un resumen previo, lo mantiene disponible
-/// para que la interfaz no pierda el historial durante un error.
-///
-/// Si summary es null, significa que no hay un historial
-/// disponible para mostrar, como sucede cuando falla
-/// la carga inicial.
+/// Puede conservar el último resumen y filtro disponibles
+/// para evitar que una operación fallida borre el contexto.
 final class MovementsFailure extends MovementsState {
-  const MovementsFailure(this.message, {this.summary});
+  const MovementsFailure(
+    this.message, {
+    this.summary,
+    this.filter = MovementFilter.all,
+  });
 
-  /// Mensaje de error que se presentará al usuario.
+  /// Mensaje que explica el error.
   final String message;
 
-  /// Último resumen financiero disponible.
-  ///
-  /// Es null si todavía no se cargaron movimientos.
+  /// Último resumen disponible, si existe.
   final WalletSummary? summary;
 
-  /// Indica si podemos conservar el historial en pantalla.
+  /// Filtro seleccionado antes de producirse el error.
+  final MovementFilter filter;
+
+  /// Indica si existe información financiera anterior.
   bool get hasPreviousSummary => summary != null;
 
-  /// Compara tanto el mensaje como el resumen conservado.
   @override
-  List<Object?> get props => [message, summary];
+  List<Object?> get props => [message, summary, filter];
 }

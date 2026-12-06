@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
+
 /// Clase base de los eventos de MovementsBloc.
 ///
 /// sealed impide declarar subtipos fuera de esta biblioteca.
@@ -55,4 +57,24 @@ final class MovementUpdated extends MovementsEvent {
 /// Solicita vaciar todo el historial de movimientos.
 final class MovementsCleared extends MovementsEvent {
   const MovementsCleared();
+}
+
+/// Evento que solicita cambiar el filtro de movimientos.
+///
+/// No modifica los datos almacenados en el repositorio.
+/// Únicamente cambia qué movimientos muestra la interfaz.
+final class MovementsFilterChanged extends MovementsEvent {
+  const MovementsFilterChanged(this.filter);
+
+  /// Nuevo filtro seleccionado por el usuario.
+  ///
+  /// Valores posibles:
+  /// - MovementFilter.all
+  /// - MovementFilter.income
+  /// - MovementFilter.expense
+  final MovementFilter filter;
+
+  /// Permite que Equatable compare eventos por su filtro.
+  @override
+  List<Object?> get props => [filter];
 }

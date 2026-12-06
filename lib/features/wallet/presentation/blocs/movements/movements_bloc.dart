@@ -23,6 +23,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementRemoved>(_onRemoved);
     on<MovementUpdated>(_onUpdated);
     on<MovementsCleared>(_onCleared);
+    // Reto 4: actualizar el filtro de presentación.
+    on<MovementsFilterChanged>(_onFilterChanged);
   }
 
   /// Repositorio recibido mediante inyección de dependencias.
@@ -67,30 +69,34 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   // ============================================================
   // CARGA DE MOVIMIENTOS
   // ============================================================
-
-  /// Carga o vuelve a cargar los movimientos financieros.
+  /// Carga o recarga el resumen financiero.
   ///
-  /// Conserva el último resumen ANTES de emitir Loading.
-  /// Así, si la consulta falla, se pueden recuperar los datos
-  /// que estaban disponibles previamente.
+  /// Conserva el resumen y filtro anteriores antes
+  /// de pasar temporalmente a MovementsLoading.
   Future<void> _onStarted(
     MovementsStarted event,
     Emitter<MovementsState> emit,
   ) async {
     if (emit.isDone) return;
 
-    // Recuperar los datos anteriores antes de cambiar el estado.
+    // Guardar el historial antes de emitir Loading.
     final previousSummary = _getPreviousSummary(state);
 
-    // Informar que comenzó la carga.
+    // Guardar también el filtro seleccionado.
+    final previousFilter = switch (state) {
+      MovementsReady(:final filter) => filter,
+      MovementsFailure(:final filter) => filter,
+      _ => MovementFilter.all,
+    };
+
     emit(const MovementsLoading());
 
-    // Ejecutar la consulta conservando el resumen anterior.
     await _execute(
       emit,
       loadFailureMessage,
       _repository.loadSummary,
       previousSummary: previousSummary,
+      previousFilter: previousFilter,
     );
   }
 
@@ -172,44 +178,91 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   // EJECUCIÓN CENTRALIZADA DE OPERACIONES
   // ============================================================
 
-  /// Ejecuta una operación financiera y administra sus estados.
-  ///
-  /// En caso de éxito:
-  ///   Emite MovementsReady con el resumen actualizado.
-  ///
-  /// En caso de error:
-  ///   Emite MovementsFailure con el mensaje correspondiente
-  ///   y conserva el último resumen disponible.
-  ///
-  /// previousSummary permite conservar los datos cuando
-  /// el estado cambia previamente a MovementsLoading.
+  /// Ejecuta una operación del repositorio y conserva
+  /// el resumen y filtro previamente seleccionados.
   Future<void> _execute(
     Emitter<MovementsState> emit,
     String failureMessage,
     Future<WalletSummary> Function() operation, {
     WalletSummary? previousSummary,
+    MovementFilter? previousFilter,
   }) async {
     if (emit.isDone) return;
 
-    // Utilizar el resumen recibido o recuperarlo del estado actual.
+    // Conservar el último resumen disponible.
     final availableSummary = previousSummary ?? _getPreviousSummary(state);
 
+    // Recuperar el filtro actual antes de ejecutar la operación.
+    final initialFilter =
+        previousFilter ??
+        switch (state) {
+          MovementsReady(:final filter) => filter,
+          MovementsFailure(:final filter) => filter,
+          _ => MovementFilter.all,
+        };
+
+    // Consultar el filtro más reciente al finalizar la operación.
+    //
+    // Esto también permite conservar un cambio de filtro
+    // realizado mientras el repositorio estaba trabajando.
+    MovementFilter currentFilter() {
+      return switch (state) {
+        MovementsReady(:final filter) => filter,
+        MovementsFailure(:final filter) => filter,
+        _ => initialFilter,
+      };
+    }
+
     try {
-      // Ejecutar la operación solicitada al repositorio.
       final updatedSummary = await operation();
 
-      // Evitar emisiones posteriores al cierre del manejador.
       if (emit.isDone) return;
 
-      // Operación exitosa.
-      //
-      // isSaving vuelve a false por su valor predeterminado.
-      emit(MovementsReady(updatedSummary));
+      // Actualizar los datos sin restablecer el filtro.
+      emit(MovementsReady(updatedSummary, filter: currentFilter()));
     } on Exception {
       if (emit.isDone) return;
 
-      // Comunicar el error sin descartar los datos disponibles.
-      emit(MovementsFailure(failureMessage, summary: availableSummary));
+      // Conservar tanto el historial como el filtro
+      // si la operación falla.
+      emit(
+        MovementsFailure(
+          failureMessage,
+          summary: availableSummary,
+          filter: currentFilter(),
+        ),
+      );
     }
+  }
+
+  /// Actualiza el filtro utilizado para mostrar los movimientos.
+  ///
+  /// No consulta el repositorio ni modifica los datos financieros.
+  /// Únicamente emite un nuevo MovementsReady con el filtro solicitado.
+  void _onFilterChanged(
+    MovementsFilterChanged event,
+    Emitter<MovementsState> emit,
+  ) {
+    final currentState = state;
+
+    // Solo se puede cambiar el filtro cuando existe
+    // un resumen financiero disponible.
+    if (currentState is! MovementsReady) {
+      return;
+    }
+
+    // Evitar emitir un estado idéntico si el filtro
+    // seleccionado ya está activo.
+    if (currentState.filter == event.filter) {
+      return;
+    }
+
+    // Actualizar únicamente el filtro.
+    //
+    // copyWith conserva:
+    // - El resumen financiero completo.
+    // - El saldo total.
+    // - El indicador isSaving del Reto 2.
+    emit(currentState.copyWith(filter: event.filter));
   }
 }

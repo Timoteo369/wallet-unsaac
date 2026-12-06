@@ -71,6 +71,12 @@ void main() {
     testWidgets(
       'Muestra un SnackBar, conserva el historial y permite reintentar',
       (tester) async {
+        // Ampliar el área de prueba para visualizar el saldo,
+        // los filtros y los movimientos simultáneamente.
+        await tester.binding.setSurfaceSize(const Size(800, 1400));
+
+        // Restaurar el tamaño original al finalizar la prueba.
+        addTearDown(() => tester.binding.setSurfaceSize(null));
         // =====================================================
         // 1. PREPARAR LOS MOVIMIENTOS
         // =====================================================
@@ -121,6 +127,19 @@ void main() {
 
         // El saldo y el movimiento original están disponibles.
         expect(find.byType(BalanceCard), findsOneWidget);
+
+        // Desplazarse hasta el movimiento inicial.
+        //
+        // Los controles de filtrado agregados en el Reto 4
+        // aumentan la altura de la pantalla.
+        // ListView construye sus elementos según se necesiten.
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('movement_amount_mov_inicial')),
+          150.0,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        await tester.pumpAndSettle();
 
         expect(
           find.byKey(const Key('movement_amount_mov_inicial')),

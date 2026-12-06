@@ -75,6 +75,12 @@ void main() {
     testWidgets(
       'Muestra Guardando sin ocultar el historial y lo retira al finalizar',
       (tester) async {
+        // Ampliar el área visible de la prueba para mostrar
+        // el saldo, los controles de filtrado y el historial.
+        await tester.binding.setSurfaceSize(const Size(800, 1400));
+
+        // Restaurar el tamaño original al terminar la prueba.
+        addTearDown(() => tester.binding.setSurfaceSize(null));
         // =====================================================
         // 1. PREPARACIÓN DE LOS DATOS
         // =====================================================
@@ -161,6 +167,15 @@ void main() {
 
         // El saldo debe permanecer visible.
         expect(find.byType(BalanceCard), findsOneWidget);
+
+        // Llevar el historial a la zona visible de la prueba.
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('movement_amount_mov_inicial')),
+          150.0,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        await tester.pumpAndSettle();
 
         // El movimiento inicial debe estar visible.
         expect(

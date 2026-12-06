@@ -618,3 +618,117 @@ Resultados:
 ### Rama de desarrollo
 
 `reto-3`
+
+
+## Reto 4: Filtrado de movimientos con BlocSelector
+
+### Objetivo
+
+Implementar filtros de visualización para los movimientos financieros
+de Wallet UNSAAC, utilizando BLoC y BlocSelector, sin modificar
+los cálculos del resumen financiero.
+
+### Funcionalidades implementadas
+
+- Se creó el enum `MovementFilter` con tres opciones:
+  `all`, `income` y `expense`.
+- Se incorporó `filter` al estado `MovementsReady`.
+- Se implementó el getter `visibleMovements` para obtener
+  los movimientos correspondientes al filtro seleccionado.
+- Se amplió `copyWith()` y `props` para gestionar correctamente
+  los cambios de filtro.
+- Se creó el evento `MovementsFilterChanged`.
+- Se implementó su manejador en `MovementsBloc`.
+- Se conserva el filtro seleccionado durante operaciones
+  de registro, edición, eliminación y recarga.
+- Los errores de operaciones conservan el resumen y filtro
+  previamente disponibles.
+- Se incorporaron controles visuales para seleccionar
+  Todos, Ingresos y Egresos.
+- Se utilizó `BlocSelector` para seleccionar la información
+  necesaria para construir los controles y la lista filtrada.
+- Se implementó un mensaje cuando el filtro seleccionado
+  no contiene movimientos.
+
+### Decisiones de diseño
+
+**1. Separación entre datos y presentación**
+
+El filtrado se realiza sobre los movimientos disponibles
+en `MovementsReady.visibleMovements`.
+
+El repositorio mantiene el historial financiero completo.
+Seleccionar un filtro no elimina registros ni modifica
+el resumen financiero.
+
+**2. Conservación de los cálculos financieros**
+
+Los valores de ingresos, egresos y saldo se calculan
+utilizando el resumen completo (`WalletSummary`).
+
+Cambiar de filtro modifica solamente los movimientos
+mostrados en pantalla.
+
+**3. Uso de BlocSelector**
+
+Se emplea `BlocSelector` para seleccionar únicamente
+la información requerida por los controles y la lista.
+
+Esto permite evitar reconstrucciones innecesarias cuando
+cambian otras propiedades del estado que no afectan
+directamente al filtro o al historial mostrado.
+
+**4. Persistencia del filtro seleccionado**
+
+El filtro se conserva al finalizar operaciones exitosas
+y cuando se producen errores.
+
+El cambio de filtro no realiza consultas adicionales
+al repositorio ni modifica los datos almacenados.
+
+**5. Compatibilidad con retos anteriores**
+
+Se mantuvieron las funcionalidades existentes:
+
+- Edición y eliminación de movimientos.
+- Indicador visible durante el registro.
+- Notificaciones de error mediante SnackBar.
+- Acción de reintento.
+- Privacidad de importes financieros.
+- Actualización del saldo y del historial.
+
+### Pruebas implementadas
+
+Se añadieron pruebas para verificar:
+
+- Filtro Todos: muestra todos los movimientos.
+- Filtro Ingresos: muestra únicamente ingresos.
+- Filtro Egresos: muestra únicamente egresos.
+- Conservación del saldo al cambiar de filtro.
+- Funcionamiento de `copyWith()` y Equatable.
+- Cambio de filtro sin consultar el repositorio.
+- Ausencia de emisiones duplicadas al seleccionar
+  el mismo filtro.
+- Conservación del filtro durante registros exitosos
+  y fallidos.
+- Conservación del filtro durante recargas exitosas
+  y fallidas.
+- Funcionamiento de los controles visuales.
+- Presentación del mensaje cuando el filtro está vacío.
+- Edición de movimientos con filtros activos.
+- Eliminación de movimientos con filtros activos.
+
+También se adaptaron tres pruebas de interfaz anteriores
+para contemplar la altura adicional de los controles
+de filtrado en el ListView.
+
+### Resultados de verificación
+
+- `flutter test`: 87 pruebas aprobadas.
+- `flutter analyze`: ningún problema detectado.
+- Pruebas realizadas con repositorios simulados,
+  sin depender de conexiones de red.
+
+### Rama de desarrollo
+
+`reto-4`
