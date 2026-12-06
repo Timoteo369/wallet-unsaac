@@ -449,6 +449,80 @@ class _MovementsView extends StatelessWidget {
             ],
           ),
 
+          // =====================================================
+          // RETO 4: CONTROLES PARA FILTRAR MOVIMIENTOS
+          // =====================================================
+          const SizedBox(height: 8),
+
+          // Observar únicamente el filtro seleccionado y
+          // si el estado permite cambiarlo.
+          //
+          // BlocSelector evita reconstruir estos controles
+          // cuando únicamente cambia el saldo o el guardado.
+          BlocSelector<
+            MovementsBloc,
+            MovementsState,
+            ({MovementFilter filter, bool enabled})
+          >(
+            selector: (state) {
+              return switch (state) {
+                // Permitir cambios cuando el resumen está listo.
+                MovementsReady(:final filter) => (
+                  filter: filter,
+                  enabled: true,
+                ),
+
+                // Conservar visualmente el filtro tras un error.
+                // El manejador actual solo acepta MovementsReady.
+                MovementsFailure(:final filter) => (
+                  filter: filter,
+                  enabled: false,
+                ),
+
+                // No permitir cambios durante la carga inicial.
+                _ => (filter: MovementFilter.all, enabled: false),
+              };
+            },
+
+            builder: (context, selection) {
+              return Wrap(
+                key: const Key('movement_filter_controls'),
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final filter in MovementFilter.values)
+                    ChoiceChip(
+                      key: Key('movement_filter_${filter.name}'),
+
+                      // Nombre que verá el usuario.
+                      label: Text(switch (filter) {
+                        MovementFilter.all => 'Todos',
+                        MovementFilter.income => 'Ingresos',
+                        MovementFilter.expense => 'Egresos',
+                      }),
+
+                      // Marcar el filtro actualmente seleccionado.
+                      selected: selection.filter == filter,
+
+                      // No consultar el repositorio directamente.
+                      // El cambio se solicita mediante un evento.
+                      onSelected: selection.enabled
+                          ? (isSelected) {
+                              if (!isSelected) return;
+
+                              context.read<MovementsBloc>().add(
+                                MovementsFilterChanged(filter),
+                              );
+                            }
+                          : null,
+                    ),
+                ],
+              );
+            },
+          ),
+
+          const SizedBox(height: 12),
+
           const SizedBox(height: 4),
 
           // Mostrar el progreso mientras se registra un movimiento.
@@ -467,35 +541,103 @@ class _MovementsView extends StatelessWidget {
             const SizedBox(height: 12),
           ],
 
-          // Mostrar estado vacío o lista de movimientos.
-          if (summary.isEmpty)
-            const _EmptyMovements()
-          else
-            for (final movement in summary.movements) ...[
-              // Reconstruir el movimiento cuando cambia la privacidad.
-              BlocBuilder<PrivacyCubit, PrivacyState>(
-                builder: (context, privacyState) {
-                  return MovementTile(
-                    movement: movement,
-                    hideAmount: privacyState.isHidden,
+          // =====================================================
+          // RETO 4: LISTA FILTRADA CON BLOCSELECTOR
+          // =====================================================
 
-                    // Abrir el formulario de edición del movimiento.
-                    onEdit: () {
-                      _editMovement(context, movement);
-                    },
+          // Seleccionar únicamente el resumen financiero y el
+          // filtro. Los cambios de isSaving no necesitan
+          // reconstruir innecesariamente la lista.
+          BlocSelector<
+            MovementsBloc,
+            MovementsState,
+            ({WalletSummary summary, MovementFilter filter})?
+          >(
+            selector: (state) {
+              // Estado normal: utilizar el resumen y filtro
+              // proporcionados por MovementsReady.
+              if (state is MovementsReady) {
+                return (summary: state.summary, filter: state.filter);
+              }
 
-                    // Eliminar el movimiento seleccionado.
-                    onDelete: () {
-                      context.read<MovementsBloc>().add(
-                        MovementRemoved(movement.id),
-                      );
-                    },
-                  );
-                },
-              ),
+              // Reto 3: conservar los movimientos visibles
+              // cuando ocurre un error de operación.
+              if (state is MovementsFailure && state.summary != null) {
+                return (summary: state.summary!, filter: state.filter);
+              }
 
-              const SizedBox(height: 10),
-            ],
+              // No hay información financiera disponible.
+              return null;
+            },
+
+            builder: (context, selection) {
+              // No construir una lista si no existe resumen.
+              if (selection == null) {
+                return const SizedBox.shrink();
+              }
+
+              // Utilizar el getter visibleMovements del Reto 4.
+              //
+              // La lógica de filtrado permanece en MovementsReady,
+              // no se duplica dentro de la interfaz.
+              final visibleMovements = MovementsReady(
+                selection.summary,
+                filter: selection.filter,
+              ).visibleMovements;
+
+              // Caso 1: el historial completo está vacío.
+              if (selection.summary.isEmpty) {
+                return const _EmptyMovements();
+              }
+
+              // Caso 2: existen movimientos, pero ninguno
+              // coincide con el filtro seleccionado.
+              if (visibleMovements.isEmpty) {
+                return const Padding(
+                  key: Key('movement_filter_empty'),
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Text(
+                      'No hay movimientos para este filtro.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
+
+              // Caso 3: mostrar los movimientos filtrados.
+              return Column(
+                children: [
+                  for (final movement in visibleMovements) ...[
+                    // Reto 1: mantener la edición.
+                    // Sesión 1: mantener la privacidad.
+                    BlocBuilder<PrivacyCubit, PrivacyState>(
+                      builder: (context, privacyState) {
+                        return MovementTile(
+                          movement: movement,
+                          hideAmount: privacyState.isHidden,
+
+                          // Abrir el formulario de edición.
+                          onEdit: () {
+                            _editMovement(context, movement);
+                          },
+
+                          // Solicitar eliminación mediante el BLoC.
+                          onDelete: () {
+                            context.read<MovementsBloc>().add(
+                              MovementRemoved(movement.id),
+                            );
+                          },
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              );
+            },
+          ),
 
           const SizedBox(height: 12),
 
