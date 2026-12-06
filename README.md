@@ -1,13 +1,16 @@
 
-# Wallet UNSAAC — Sesión 02: Primer flujo BLoC y pruebas unitarias
+# Wallet UNSAAC: Sesiones 01, 02 y 03
 
 Aplicación de finanzas personales desarrollada para el curso **Desarrollo de Software II (IF616BIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas de la Universidad Nacional de San Antonio Abad del Cusco (UNSAAC).
 
-Esta versión implementa un flujo BLoC completo para consultar, registrar, eliminar y limpiar movimientos financieros. Conserva las funcionalidades desarrolladas en la sesión anterior, como la personalización del tema y la privacidad de los importes.
+El proyecto integra las funcionalidades de las tres primeras sesiones: personalización de temas y privacidad de importes, gestión de movimientos financieros mediante BLoC, y autenticación de usuarios con Firebase Authentication.
+
+La Sesión 03 incorpora registro, inicio y cierre de sesión, persistencia de autenticación, control de acceso mediante `AuthGate` y pruebas automatizadas. Las operaciones financieras continúan utilizando un repositorio en memoria.
 
 **Autor:** Timoteo Quispe Merma
 **Código universitario:** 224874
-**Rama de desarrollo:** `sesion-02`
+**Rama de desarrollo:** `sesion-03`
+
 
 ## 1. Estado del proyecto
 
@@ -23,6 +26,11 @@ Esta versión implementa un flujo BLoC completo para consultar, registrar, elimi
 | Pruebas de `MovementsBloc` | 9 aprobadas |
 | Compilación Android | APK de depuración generado correctamente después de la migración a Material UI |
 | Plataforma utilizada | Android, emulador Pixel 4 |
+| `flutter test` | 121 pruebas aprobadas |
+| Pruebas de `AuthBloc` | 9 aprobadas |
+| Pruebas de validadores | 9 aprobadas |
+| Pruebas del mapper de errores | 12 aprobadas |
+| Pruebas de autenticación de interfaz | 4 aprobadas |
 
 La aplicación funciona en modo local utilizando un repositorio en memoria. No requiere conexión con Firebase para ejecutar las funcionalidades financieras de demostración.
 
@@ -69,7 +77,7 @@ Clonar el repositorio:
 ```bash
 git clone https://github.com/Timoteo369/wallet-unsaac.git
 cd wallet-unsaac
-git switch sesion-02
+git switch sesion-03
 ```
 
 Instalar las dependencias:
@@ -732,3 +740,216 @@ de filtrado en el ListView.
 ### Rama de desarrollo
 
 `reto-4`
+
+
+---
+
+## Sesión 03: Autenticación con Firebase y gestión de sesión mediante BLoC
+
+### Objetivo
+
+Implementar un sistema de autenticación que permita registrar usuarios, iniciar y cerrar sesión, recuperar una sesión existente y controlar el acceso a la billetera mediante estados administrados por BLoC.
+
+### Configuración de Firebase Authentication
+
+**Proyecto Firebase:** `wallet-unsaac-fc514`
+**Proveedor habilitado:** Email/Password
+**Plataforma configurada:** Android
+**Application ID:** `pe.edu.unsaac.wallet_unsaac`
+
+Para configurar Firebase en una instalación de desarrollo, es necesario disponer de Firebase CLI y FlutterFire CLI, iniciar sesión con una cuenta autorizada y ejecutar:
+
+```bash
+flutterfire configure \
+  --project=wallet-unsaac-fc514 \
+  --platforms=android \
+  --android-package-name=pe.edu.unsaac.wallet_unsaac \
+  --out=lib/firebase_options.dart
+```
+
+El archivo `firebase_options.dart` contiene la configuración pública del cliente Firebase. No deben incorporarse claves privadas de servicio ni credenciales de usuarios.
+
+El proveedor Email/Password debe estar habilitado en Firebase Console, dentro de Authentication > Sign-in method.
+
+### Arquitectura de autenticación
+
+Se mantiene la separación de responsabilidades entre dominio, datos y presentación.
+
+```text
+lib/features/auth/
+├── domain/
+│   ├── auth_user.dart
+│   ├── auth_failure.dart
+│   └── auth_repository.dart
+├── data/
+│   ├── firebase_auth_error_mapper.dart
+│   ├── firebase_auth_repository.dart
+│   └── in_memory_auth_repository.dart
+└── presentation/
+    ├── bloc/
+    │   ├── auth_bloc.dart
+    │   ├── auth_event.dart
+    │   └── auth_state.dart
+    ├── pages/
+    │   ├── auth_gate.dart
+    │   ├── login_page.dart
+    │   └── register_page.dart
+    ├── validators/
+    │   └── auth_validators.dart
+    └── widgets/
+        ├── auth_form_field.dart
+        └── auth_scaffold.dart
+```
+
+`AuthRepository` establece el contrato de autenticación. `FirebaseAuthRepository` implementa las operaciones reales con Firebase, mientras que `InMemoryAuthRepository` proporciona una implementación de demostración.
+
+`AuthBloc` administra los eventos y estados de autenticación. `AuthGate` decide qué pantalla debe visualizarse según el estado de la sesión.
+
+### Eventos y estados
+
+| Evento | Responsabilidad |
+|---|---|
+| `AuthStarted` | Observar y recuperar la sesión |
+| `AuthLoginRequested` | Solicitar el inicio de sesión |
+| `AuthRegisterRequested` | Registrar un usuario |
+| `AuthLogoutRequested` | Solicitar el cierre de sesión |
+
+| Estado | Significado |
+|---|---|
+| `AuthInitial` | Estado inicial |
+| `AuthLoading` | Operación en ejecución |
+| `AuthAuthenticated` | Usuario autenticado |
+| `AuthUnauthenticated` | Usuario sin sesión activa |
+
+### Flujo de autenticación
+
+```text
+Inicio de aplicación
+        |
+        v
+FirebaseBootstrap
+        |
+        v
+     AuthBloc
+        |
+        v
+    AuthStarted
+        |
+        v
+authStateChanges()
+        |
+        v
+      AuthGate
+        |
+        +---- Sesión activa ----> WalletHomePage
+        |
+        +---- Sin sesión -------> LoginPage
+                                     |
+                                     v
+                                RegisterPage
+```
+
+El registro y el inicio de sesión generan estados autenticados cuando las operaciones son exitosas. Al cerrar sesión, `AuthGate` regresa a la pantalla de acceso.
+
+### Persistencia de sesión
+
+Firebase Authentication conserva la sesión del usuario y permite recuperarla al iniciar nuevamente la aplicación.
+
+La persistencia se verificó en Android 15 mediante el emulador Pixel 4, deteniendo la aplicación con `am force-stop` y volviendo a iniciarla. La billetera apareció sin solicitar nuevamente las credenciales.
+
+No se almacenan contraseñas ni tokens de autenticación mediante `SharedPreferences`.
+
+### Modo local
+
+Si Firebase está inicializado, la aplicación utiliza `FirebaseAuthRepository`.
+
+Si Firebase no está disponible, se dispone de `InMemoryAuthRepository` para demostraciones y pruebas. Esta implementación mantiene sus datos únicamente en memoria y no constituye autenticación real.
+
+Por compatibilidad con las pruebas de las sesiones anteriores, cuando Firebase no está disponible y no se inyecta un repositorio de autenticación, la aplicación conserva el acceso directo a la billetera de demostración.
+
+Las pruebas de integración pueden activar `AuthGate` inyectando un repositorio falso.
+
+### Manejo de errores de autenticación
+
+Los códigos técnicos de Firebase son traducidos mediante `FirebaseAuthErrorMapper` a motivos y mensajes definidos por la aplicación.
+
+| Código Firebase | Motivo de dominio | Mensaje o tratamiento |
+|---|---|---|
+| `invalid-email` | `invalidEmail` | Correo con formato inválido |
+| `user-not-found` | `invalidCredentials` | Credenciales incorrectas |
+| `wrong-password` | `invalidCredentials` | Credenciales incorrectas |
+| `invalid-credential` | `invalidCredentials` | Credenciales incorrectas |
+| `user-disabled` | `userDisabled` | Cuenta deshabilitada |
+| `email-already-in-use` | `emailAlreadyInUse` | Correo ya registrado |
+| `weak-password` | `weakPassword` | Contraseña demasiado débil |
+| `operation-not-allowed` | `operationNotAllowed` | Proveedor no habilitado |
+| `too-many-requests` | `tooManyRequests` | Demasiados intentos |
+| `network-request-failed` | `network` | Problema de conexión |
+| Cualquier otro código | `unknown` | Error genérico |
+
+Los mensajes definitivos se encuentran centralizados en `AuthMessages`. Los errores de inicio de sesión no deben revelar si un correo electrónico está registrado.
+
+### Pruebas automatizadas
+
+Se emplea `FakeAuthRepository` para evaluar el comportamiento de la autenticación sin conectarse a Firebase.
+
+| Grupo de pruebas incorporado en la Sesión 03 | Cantidad |
+|---|---:|
+| `AuthBloc` | 9 |
+| `AuthValidators` | 9 |
+| `FirebaseAuthErrorMapper` | 12 |
+| Widget Tests de autenticación | 4 |
+| **Total de pruebas nuevas** | **34** |
+
+La suite completa alcanzó **121 pruebas aprobadas**, incluyendo las 87 pruebas existentes antes de incorporar los tests de autenticación.
+
+Comandos de verificación:
+
+```bash
+flutter analyze
+flutter test
+```
+
+Pruebas específicas:
+
+```bash
+flutter test test/auth_bloc_test.dart
+flutter test test/auth_validators_test.dart
+flutter test test/auth_error_mapper_test.dart
+flutter test test/auth_widget_test.dart
+```
+
+### Evidencias de funcionamiento
+
+Se verificó manualmente en Pixel 4 con Android 15:
+
+- Registro exitoso con Firebase Authentication.
+- Creación del usuario en Firebase Console.
+- Inicio de sesión con una cuenta registrada.
+- Acceso a WalletHomePage después de autenticarse.
+- Confirmación y cierre de sesión.
+- Retorno a LoginPage después de cerrar sesión.
+- Recuperación de la sesión después de reiniciar la aplicación.
+
+Los saldos y movimientos financieros permanecen en el repositorio de demostración y no se guardan en Firebase.
+
+### Lista de verificación de D2 parcial
+
+- [x] Proveedor Email/Password habilitado.
+- [x] Dependencias Firebase incorporadas.
+- [x] AuthUser, AuthRepository y AuthBloc implementados.
+- [x] Errores técnicos traducidos a mensajes de dominio.
+- [x] Recuperación de sesión mediante authStateChanges.
+- [x] AuthGate integrado con LoginPage y WalletHomePage.
+- [x] Registro e inicio de sesión validados.
+- [x] Cierre de sesión con confirmación.
+- [x] Pruebas del BLoC y de interfaz aprobadas.
+- [x] Flutter analyze sin observaciones.
+- [x] Documentación de la Sesión 03 incorporada.
+- [ ] Verificación final de archivos sensibles antes del commit.
+
+### Alcance pendiente de las siguientes actividades
+
+Los retos de ampliación de la Sesión 03 incorporarán recuperación de contraseña, edición del nombre para mostrar y mensajes para cambios inesperados de sesión.
+
+La Sesión 04 abordará la navegación mediante GoRouter y la protección de rutas.

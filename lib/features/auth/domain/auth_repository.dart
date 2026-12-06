@@ -1,0 +1,24 @@
+import 'auth_user.dart';
+
+/// Contrato de autenticación.
+///
+/// La aplicación depende de esta abstracción, no directamente
+/// de Firebase. Permite usar implementaciones reales o simuladas.
+abstract interface class AuthRepository {
+  /// Devuelve el usuario autenticado actualmente.
+  /// Retorna null cuando no existe una sesión activa.
+  AuthUser? get currentUser;
+
+  /// Observa el estado inicial y los cambios de sesión.
+  /// Emite un AuthUser cuando hay sesión o null si no la hay.
+  Stream<AuthUser?> authStateChanges();
+
+  /// Inicia sesión mediante correo electrónico y contraseña.
+  Future<AuthUser> signIn({required String email, required String password});
+
+  /// Registra una cuenta utilizando correo y contraseña.
+  Future<AuthUser> register({required String email, required String password});
+
+  /// Cierra la sesión del usuario actual.
+  Future<void> signOut();
+}

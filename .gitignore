@@ -67,3 +67,12 @@ android/key.properties
 **/google-services.json
 **/GoogleService-Info.plist
 **/key.properties
+# Variables de entorno privadas
+.env
+.env.*
+!.env.example
+
+# Credenciales de servicios
+**/service-account.json
+**/service-account*.json
+**/*firebase-adminsdk*.json

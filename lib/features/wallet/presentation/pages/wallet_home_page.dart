@@ -22,6 +22,9 @@ import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile
 
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_edit_dialog.dart';
 
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
+
 /// Pantalla principal de Wallet UNSAAC.
 ///
 /// Utiliza MovementsBloc para mostrar y actualizar los movimientos.
@@ -30,6 +33,48 @@ class WalletHomePage extends StatelessWidget {
   const WalletHomePage({super.key, required this.firebaseStatus});
 
   final FirebaseStatus firebaseStatus;
+
+  /// Solicita confirmación antes de cerrar la sesión.
+  ///
+  /// La pantalla no llama directamente a Firebase.
+  /// Únicamente envía una intención al AuthBloc.
+  Future<void> _confirmLogout(BuildContext context) async {
+    final authBloc = context.read<AuthBloc>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Cerrar sesión'),
+          content: const Text('¿Estás seguro de que deseas cerrar tu sesión?'),
+          actions: [
+            TextButton(
+              key: const Key('logout_cancel'),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              key: const Key('logout_confirm'),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('Cerrar sesión'),
+            ),
+          ],
+        );
+      },
+    );
+
+    // Si el usuario cancela, no se modifica la sesión.
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    // AuthBloc delegará el cierre al repositorio.
+    authBloc.add(const AuthLogoutRequested());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +151,31 @@ class WalletHomePage extends StatelessWidget {
                 },
               );
             },
+          ),
+
+          // Menú de sesión de usuario.
+          PopupMenuButton<String>(
+            key: const Key('wallet_account_menu'),
+            tooltip: 'Opciones de cuenta',
+            icon: const Icon(Icons.account_circle_outlined),
+            onSelected: (value) {
+              if (value == 'logout') {
+                _confirmLogout(context);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem<String>(
+                key: Key('wallet_logout_option'),
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_rounded),
+                    SizedBox(width: 12),
+                    Text('Cerrar sesión'),
+                  ],
+                ),
+              ),
+            ],
           ),
 
           const SizedBox(width: 8),

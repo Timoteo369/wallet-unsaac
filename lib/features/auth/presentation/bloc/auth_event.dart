@@ -1,0 +1,43 @@
+import 'package:equatable/equatable.dart';
+
+/// Clase base de los eventos de autenticación.
+///
+/// Cada evento representa una acción que AuthBloc debe procesar.
+sealed class AuthEvent extends Equatable {
+  const AuthEvent();
+
+  @override
+  List<Object?> get props => const [];
+}
+
+/// Solicita observar la sesión actual y sus cambios.
+final class AuthStarted extends AuthEvent {
+  const AuthStarted();
+}
+
+/// Solicita iniciar sesión con correo y contraseña.
+final class AuthLoginRequested extends AuthEvent {
+  const AuthLoginRequested({required this.email, required this.password});
+
+  final String email;
+  final String password;
+
+  @override
+  List<Object?> get props => [email, password];
+}
+
+/// Solicita registrar una cuenta nueva.
+final class AuthRegisterRequested extends AuthEvent {
+  const AuthRegisterRequested({required this.email, required this.password});
+
+  final String email;
+  final String password;
+
+  @override
+  List<Object?> get props => [email, password];
+}
+
+/// Solicita cerrar la sesión actual.
+final class AuthLogoutRequested extends AuthEvent {
+  const AuthLogoutRequested();
+}
