@@ -38,6 +38,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       'Si el correo está asociado a una cuenta, recibirás '
       'instrucciones para restablecer tu contraseña.';
 
+  /// Indica si el BLoC ha identificado una sesión activa.
+  ///
+  /// No almacena tokens ni credenciales de Firebase.
+  bool _hasActiveSession = false;
+
+  /// Permite distinguir un cierre solicitado por el usuario
+  /// de una pérdida inesperada de autenticación.
+  bool _voluntaryLogoutInProgress = false;
+
+  /// Mensaje que se mostrará al perder una sesión activa.
+  static const String sessionInterruptedMessage =
+      'Tu sesión ha terminado inesperadamente. '
+      'Vuelve a iniciar sesión para continuar.';
+
   /// Inicia la observación de la sesión actual.
   ///
   /// Firebase puede restaurar una sesión anterior.
@@ -78,6 +92,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       if (emit.isDone) return;
 
+      // Existe una sesión autenticada.
+      _hasActiveSession = true;
+
       emit(AuthAuthenticated(user));
     } on AuthException catch (error) {
       if (emit.isDone) return;
@@ -107,6 +124,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       if (emit.isDone) return;
 
+      // Existe una sesión autenticada.
+      _hasActiveSession = true;
+
       emit(AuthAuthenticated(user));
     } on AuthException catch (error) {
       if (emit.isDone) return;
@@ -119,17 +139,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
-  /// Procesa el cierre de sesión.
+  /// Procesa el cierre voluntario de sesión.
   ///
-  /// Si el cierre falla, se restaura el estado autenticado
-  /// para no mostrar incorrectamente la pantalla de acceso.
+  /// Una solicitud iniciada por el usuario no debe generar
+  /// la advertencia de pérdida inesperada de sesión.
   Future<void> _onLogout(
     AuthLogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
     if (state is AuthLoading) return;
 
+    // Guardamos el estado para restaurarlo si ocurre un error.
     final previous = state;
+
+    // Identificamos que el usuario solicitó el cierre.
+    _voluntaryLogoutInProgress = true;
 
     emit(const AuthLoading());
 
@@ -138,11 +162,24 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       if (emit.isDone) return;
 
+      // La sesión terminó de forma voluntaria.
+      _hasActiveSession = false;
+
+      // No mostramos una advertencia de expiración.
       emit(const AuthUnauthenticated());
     } on AuthException catch (error) {
+      // Si falla el cierre, conservamos el estado anterior.
+      _hasActiveSession = previous is AuthAuthenticated;
+
       _restoreAfterLogoutFailure(emit, previous, error.message);
     } on Exception {
+      _hasActiveSession = previous is AuthAuthenticated;
+
       _restoreAfterLogoutFailure(emit, previous, AuthMessages.unknown);
+    } finally {
+      // El indicador deja de estar activo cuando termina
+      // la operación, independientemente de su resultado.
+      _voluntaryLogoutInProgress = false;
     }
   }
 
@@ -209,15 +246,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       return;
     }
 
-    // Indica que la operación está en ejecución.
-    emit(const AuthLoading());
+    // Una emisión del stream puede interrumpir la edición. Solo esta
+    // operación puede completar su propio estado de carga.
+    final pending = AuthLoading();
+    emit(pending);
 
     try {
       // Delega la actualización al repositorio.
       final updatedUser = await _repository.updateDisplayName(event.name);
 
-      // Evita emitir estados si el manejador ya terminó.
-      if (emit.isDone) return;
+      if (emit.isDone || !identical(state, pending)) return;
 
       // Firebase puede conservar el mismo UID y correo;
       // únicamente cambia la representación del perfil.
@@ -232,13 +270,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         ),
       );
     } on AuthException catch (error) {
-      if (emit.isDone) return;
+      if (emit.isDone || !identical(state, pending)) return;
 
       // Si falla la actualización, el usuario continúa
       // autenticado con la información anterior.
       emit(AuthAuthenticated(previousState.user, message: error.message));
     } on Exception {
-      if (emit.isDone) return;
+      if (emit.isDone || !identical(state, pending)) return;
 
       // Conservamos la sesión ante un error inesperado.
       emit(
@@ -247,9 +285,38 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
-  /// Convierte los cambios de sesión en estados del BLoC.
+  /// Interpreta los cambios de sesión del repositorio.
+  ///
+  /// Distingue entre:
+  /// - Inicio sin sesión.
+  /// - Cierre voluntario.
+  /// - Pérdida inesperada de una sesión previamente activa.
   AuthState _stateForUser(AuthUser? user) {
-    return user == null ? const AuthUnauthenticated() : AuthAuthenticated(user);
+    // Caso 1: Firebase informa que existe un usuario.
+    if (user != null) {
+      _hasActiveSession = true;
+
+      return AuthAuthenticated(user);
+    }
+
+    // Caso 2: Firebase informa que ya no existe sesión.
+    //
+    // Es inesperado únicamente si antes había una sesión
+    // y no estamos procesando un cierre voluntario.
+    final unexpected = _hasActiveSession && !_voluntaryLogoutInProgress;
+
+    // Ya no tenemos una sesión activa.
+    _hasActiveSession = false;
+
+    if (unexpected) {
+      return const AuthUnauthenticated(
+        message: sessionInterruptedMessage,
+        sessionEndedUnexpectedly: true,
+      );
+    }
+
+    // Inicio sin sesión o cierre voluntario.
+    return const AuthUnauthenticated();
   }
 
   /// Conserva al usuario autenticado cuando falla el cierre.

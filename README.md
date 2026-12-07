@@ -957,7 +957,7 @@ Los saldos y movimientos financieros permanecen en el repositorio de demostraci�
 
 ### Alcance pendiente de las siguientes actividades
 
-Los retos de ampliación de la Sesión 03 incorporarán recuperación de contraseña, edición del nombre para mostrar y mensajes para cambios inesperados de sesión.
+Los retos de ampliación de la Sesión 03 incorporan recuperación de contraseña, edición del nombre para mostrar y mensajes para cambios inesperados de sesión.
 
 La Sesión 04 abordará la navegación mediante GoRouter y la protección de rutas.
 
@@ -1108,3 +1108,50 @@ las direcciones personales de correo electrónico.
 Este reto modifica únicamente el perfil de autenticación.
 Los movimientos financieros continúan utilizando el repositorio
 de demostración de Wallet UNSAAC.
+
+## Sesión 03 - Reto 3: Mensajes de sesión y expiración
+
+### Objetivo
+
+Mejorar la gestión de la sesión de autenticación, diferenciando un cierre voluntario de una interrupción inesperada e informando al usuario mediante mensajes comprensibles.
+
+### Funcionalidades implementadas
+
+- Mensajes opcionales en los estados de autenticación.
+- Identificación de interrupciones inesperadas de sesión.
+- Diferenciación entre cierre voluntario e interrupción inesperada.
+- Presentación de un SnackBar con la acción «Volver a iniciar sesión».
+- Retorno a la pantalla de acceso cuando se pierde la sesión.
+- Pruebas unitarias del BLoC y prueba de widget para verificar el comportamiento de AuthGate.
+
+### Seguridad y gestión de tokens
+
+La aplicación no almacena manualmente los tokens de autenticación ni las contraseñas del usuario. Firebase Authentication se encarga de gestionar la persistencia, renovación y almacenamiento de las credenciales de sesión mediante su SDK.
+
+Almacenar manualmente los tokens podría incrementar el riesgo de exposición, robo de credenciales y acceso no autorizado.
+
+AuthBloc observa los cambios de autenticación mediante el repositorio y actualiza el estado de la aplicación. AuthGate reacciona a dichos estados para mostrar la interfaz correspondiente, sin acceder directamente a los tokens.
+
+### Estrategia de pruebas
+
+Las pruebas del BLoC verifican la gestión de las interrupciones de sesión sin depender de Firebase.
+
+La prueba de widget utiliza MockBloc para simular una interrupción inesperada y comprobar:
+
+- La transición de la billetera a la pantalla de acceso.
+- La aparición del mensaje de sesión.
+- La disponibilidad de la acción del SnackBar.
+- La permanencia en la pantalla de acceso después de pulsar dicha acción.
+
+Estas pruebas simulan la pérdida de sesión; no fuerzan la expiración de un token real de Firebase.
+
+### Verificación de la integración S3
+
+La rama temporal `codex/integracion-s3` reúne los tres retos de la Sesión 03.
+La suite completa aprobó 148 pruebas y `flutter analyze --no-pub` no informó
+problemas. El APK debug se compiló; la comprobación manual de esta integración
+en Android queda pendiente.
+
+Si una sesión se interrumpe mientras se actualiza el nombre del perfil,
+una respuesta tardía, exitosa o fallida, no restaura el estado autenticado.
+Dos pruebas de concurrencia cubren ambos resultados.

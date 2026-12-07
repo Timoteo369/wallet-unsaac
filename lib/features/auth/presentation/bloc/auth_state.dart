@@ -37,12 +37,25 @@ final class AuthAuthenticated extends AuthState {
 }
 
 /// No existe una sesión de usuario activa.
+///
+/// Permite distinguir entre una ausencia normal de sesión
+/// y una interrupción inesperada de una sesión anterior.
 final class AuthUnauthenticated extends AuthState {
-  const AuthUnauthenticated({this.message});
+  const AuthUnauthenticated({
+    this.message,
+    this.sessionEndedUnexpectedly = false,
+  });
 
-  /// Mensaje opcional que explica el último error.
+  /// Mensaje opcional para comunicar errores o advertencias.
   final String? message;
 
+  /// Indica si una sesión previamente activa se perdió
+  /// sin que el usuario solicitara cerrar sesión.
+  ///
+  /// No significa necesariamente que un token haya expirado.
+  final bool sessionEndedUnexpectedly;
+
+  /// Incluye ambos atributos en la comparación por valor.
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, sessionEndedUnexpectedly];
 }
