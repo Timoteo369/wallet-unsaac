@@ -387,7 +387,12 @@ Estos valores corresponden al entorno de desarrollo utilizado y pueden necesitar
 
 ## 12. Uso de herramientas de inteligencia artificial
 
-Durante el desarrollo se utilizó ChatGPT como herramienta de apoyo para comprender BLoC, revisar errores de compilación, proponer ejemplos de código y diseñar pruebas automatizadas.
+Durante el desarrollo se utilizaron ChatGPT y Codex para comprender BLoC,
+revisar errores, implementar la integración de S3 y la navegación de S4, diseñar
+y ejecutar pruebas y revisar evidencias suministradas por el autor. El autor
+realizó las verificaciones manuales en Android. Los resultados automatizados
+y manuales se distinguen en la verificación de S4; no se incluyen prompts ni
+conversaciones privadas en el repositorio.
 
 Las soluciones fueron incorporadas al proyecto y contrastadas mediante análisis estático, pruebas automatizadas y ejecución en el emulador Android.
 
@@ -940,7 +945,7 @@ Se verificó manualmente en Pixel 4 con Android 15:
 
 Los saldos y movimientos financieros permanecen en el repositorio de demostración y no se guardan en Firebase.
 
-### Lista de verificación de D2 parcial
+### Lista de verificación histórica de D2 parcial (S3)
 
 - [x] Proveedor Email/Password habilitado.
 - [x] Dependencias Firebase incorporadas.
@@ -955,11 +960,11 @@ Los saldos y movimientos financieros permanecen en el repositorio de demostraci�
 - [x] Documentación de la Sesión 03 incorporada.
 - [ ] Verificación final de archivos sensibles antes del commit.
 
-### Alcance pendiente de las siguientes actividades
+### Continuidad con S4
 
-Los retos de ampliación de la Sesión 03 incorporan recuperación de contraseña, edición del nombre para mostrar y mensajes para cambios inesperados de sesión.
-
-La Sesión 04 abordará la navegación mediante GoRouter y la protección de rutas.
+Los tres retos de S3 están integrados: recuperación de contraseña, edición del
+nombre y avisos de interrupción de sesión. S4 incorpora GoRouter y rutas
+protegidas. La lista vigente de verificación se encuentra al final de este README.
 
 ## Reto 1 de la Sesión 03: Recuperación de contraseña
 
@@ -1149,8 +1154,8 @@ Estas pruebas simulan la pérdida de sesión; no fuerzan la expiración de un to
 
 La rama temporal `codex/integracion-s3` reúne los tres retos de la Sesión 03.
 La suite completa aprobó 148 pruebas y `flutter analyze --no-pub` no informó
-problemas. El APK debug se compiló; la comprobación manual de esta integración
-en Android queda pendiente.
+problemas. El APK debug se compiló y se verificaron manualmente los flujos de
+recuperación y perfil en Android. La pérdida de sesión se cubre mediante simulación.
 
 Si una sesión se interrumpe mientras se actualiza el nombre del perfil,
 una respuesta tardía, exitosa o fallida, no restaura el estado autenticado.
@@ -1182,8 +1187,8 @@ vista actual; en el arranque muestra `/splash`. Una URL privada abierta sin
 sesión se recupera tras iniciar sesión. Las rutas desconocidas muestran una
 pantalla de error sin exponer excepciones internas. La navegación usa
 `pushNamed` para registro y detalle, `pop` para volver cuando existe pila,
-`go` para destinos de reemplazo y `goBranch` para cambiar entre Billetera y
-Perfil. El shell usa `StatefulShellRoute.indexedStack` para conservar el scroll
+`go` para destinos de reemplazo y `goBranch` para cambiar entre Billetera,
+Perfil y Ajustes. El shell usa `StatefulShellRoute.indexedStack` para conservar el scroll
 y la selección de las pestañas.
 
 Los mensajes de autenticación se muestran mediante un listener fuera del
@@ -1260,3 +1265,99 @@ en Ajustes también los oculta en Billetera. Los cubits viven por encima del
 router y el shell mantiene las tres ramas. `test/settings_navigation_test.dart`
 verifica las pestañas, el parámetro, el retorno, la persistencia del estado,
 el acceso protegido y el parámetro inválido.
+
+### Matriz de accesos S4
+
+| Estado | `/login`, `/register` | `/home`, `/profile`, `/movement/:id`, `/settings`, `/settings/:section` | Ruta desconocida |
+|---|---|---|---|
+| Restauración inicial pendiente | `/splash` mientras se resuelve la sesión | `/splash`, conservando el destino | Error de ruta |
+| Sin sesión | Formularios disponibles | `/login`, conservando el destino para autenticar | Error de ruta con salida segura |
+| Con sesión | `/home`; después de autenticar se prioriza un destino privado pendiente | Ruta solicitada | Error de ruta con salida segura |
+
+Al perder una sesión activa desde una ruta privada, el guardián abre Login
+con el aviso de interrupción y descarta el destino anterior. Un nuevo acceso
+abre Billetera. Durante una operación de autenticación posterior al arranque,
+`AuthLoading` mantiene la vista actual. Un error recuperable al cerrar sesión
+conserva el perfil autenticado. Un ID de movimiento o sección inexistente
+presenta su estado de error después de comprobar el acceso.
+
+### Actualización del router y navegación
+
+`GoRouterRefreshStream` adapta `AuthBloc.stream` a un `ChangeNotifier` usado
+como `refreshListenable`. En cada emisión actualiza la información de sesión
+recordada y llama a `notifyListeners`; GoRouter vuelve a evaluar `redirect`
+sin recrear el router. `WalletApp` conserva una única instancia durante su
+ciclo de vida y, al desmontarse, libera el router y cancela la suscripción.
+Los mensajes se presentan fuera de `redirect`, después del cambio de ruta,
+mediante el `ScaffoldMessenger` global. `AuthGate` queda para las pruebas
+heredadas; no decide la navegación de `WalletApp`.
+
+| Operación | Efecto | Uso en Wallet |
+|---|---|---|
+| `go` / `goNamed` | Sustituye la ubicación declarativa y su pila de rutas | Acceso, destino seguro y salida del error |
+| `push` / `pushNamed` | Añade una página sobre la pila actual | Registro, detalle y sección de Ajustes |
+| `pop` | Retira la página superior cuando puede volver | Registro, detalle y sección; sin pila se ofrece destino seguro |
+| `goBranch` | Activa una rama y recupera su última ubicación | Billetera, Perfil y Ajustes |
+
+### Verificación reproducible de S4
+
+```bash
+flutter analyze --no-pub
+flutter test --no-pub test/navigation_test.dart test/navigation_matrix_test.dart test/deep_link_test.dart test/settings_navigation_test.dart test/local_guard_test.dart
+flutter test --no-pub
+flutter build apk --debug
+```
+
+La integración en `sesion-04` aprobó **167 pruebas**, con cero fallidas u
+omitidas y análisis estático sin observaciones. El APK debug se compiló y se
+comprobó en Pixel 4 con Android 15. Las pruebas previas de S3 se conservaron,
+incluidas las dos que impiden restaurar una sesión con respuestas tardías de
+una actualización de perfil.
+
+| Pruebas | Comportamiento verificado |
+|---|---|
+| `test/navigation_test.dart` | Cinco casos base de acceso, perfil, detalle y ruta desconocida |
+| `test/navigation_matrix_test.dart` | Destino tras login, scroll entre ramas, privacidad, ID inexistente e interrupción desde Perfil con reingreso |
+| `test/deep_link_test.dart` | URI completo al iniciar la app y por canal de navegación, con y sin sesión |
+| `test/settings_navigation_test.dart` | Tres ramas, parámetro, retorno, tema, privacidad compartida y acceso directo protegido |
+| `test/local_guard_test.dart` | Guardián de sesión con repositorio local |
+| `test/auth_session_interruption_bloc_test.dart` | Inicio sin sesión, salida voluntaria, pérdida inesperada y concurrencia con edición |
+
+La comprobación manual confirmó `/home` y `/settings/privacy` sin sesión
+mostrando Login, retorno a Privacidad después de autenticar, `/login` con
+sesión mostrando Billetera, sección inválida y URL desconocida con errores
+comprensibles. También se verificaron el enlace al movimiento con y sin sesión,
+las tres pestañas, el tema oscuro y la privacidad aplicada a Billetera.
+Las pruebas de interrupción de sesión son simuladas: no se provocó una
+expiración real de token Firebase. Las evidencias se conservan fuera de Git.
+
+### Alcance y persistencia
+
+El modo de tema se guarda en preferencias locales. El estado de privacidad,
+el color semilla y el estado de navegación se conservan durante la ejecución;
+no se garantiza su restauración al terminar el proceso. `am force-stop`
+detiene la app y no equivale a cerrar sesión: Firebase puede restaurarla al
+arrancar. Para comprobar rutas sin sesión se debe cerrar sesión desde Perfil.
+Los saldos y movimientos son datos de demostración, sin persistencia remota.
+El guardián protege la navegación; la autorización de datos en un backend
+requiere además controles propios del servidor.
+
+### Lista de verificación D2 de S4
+
+- [x] GoRouter incorporado con la versión exigida (`^18.1.3`, resuelta 18.1.5).
+- [x] `MaterialApp.router`, providers por encima del router y recursos liberados.
+- [x] Tabla de rutas y matriz de acceso documentadas.
+- [x] Splash, Login, Registro, Perfil, detalle y error de ruta implementados.
+- [x] `refreshListenable`, `go`, `push`, `pop` y `goBranch` explicados.
+- [x] Tres ramas con estado conservado mediante `StatefulShellRoute.indexedStack`.
+- [x] Recuperación de contraseña, edición de perfil y avisos S3 conservados.
+- [x] Reto 1: enlace Android al movimiento, probado con y sin sesión.
+- [x] Reto 2: pérdida de sesión simulada desde Perfil, aviso y reingreso verificados.
+- [x] Reto 3: Ajustes con parámetro válido e inválido, pruebas y evidencia manual.
+- [x] Análisis limpio, suite completa aprobada y APK debug compilado.
+- [x] Verificaciones manuales revisadas; evidencias y documentos privados fuera de Git.
+- [x] Uso de IA declarado y resultados reales distinguidos de simulaciones.
+
+La implementación y sus tres retos están integrados localmente en `sesion-04`.
+La publicación requiere autorización del propietario; esta lista no implica
+que los commits locales hayan sido enviados a GitHub.
