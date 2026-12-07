@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/features/auth/domain/auth_user.dart';
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
@@ -142,6 +143,25 @@ void main() {
     changes.add(null);
     await tester.pumpAndSettle();
     expect(find.text('Inicia sesión'), findsOneWidget);
-    expect(find.text('Volver a iniciar sesión'), findsOneWidget);
+    expect(find.byKey(const Key('profile_name')), findsNothing);
+    expect(find.text('Saldo disponible'), findsNothing);
+    expect(find.text(AuthBloc.sessionInterruptedMessage), findsOneWidget);
+    final action = find.text('Volver a iniciar sesión').hitTestable();
+    expect(action, findsOneWidget);
+
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(find.text('Inicia sesión'), findsOneWidget);
+    expect(find.text(AuthBloc.sessionInterruptedMessage), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('login_email')), _user.email);
+    await tester.enterText(
+      find.byKey(const Key('login_password')),
+      'ClaveDePrueba123',
+    );
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Saldo disponible'), findsOneWidget);
+    expect(find.byKey(const Key('profile_name')), findsNothing);
   });
 }

@@ -59,6 +59,7 @@ void main() {
 
       expect(find.text('Inicia sesión'), findsOneWidget);
       expect(find.byKey(const Key('profile_name')), findsNothing);
+      expect(find.text('Volver a iniciar sesión'), findsNothing);
     });
 
     testWidgets('/movement/tx-001 muestra el movimiento correcto', (

@@ -1223,3 +1223,20 @@ adb shell am start -W -a android.intent.action.VIEW \
 ```
 
 `test/deep_link_test.dart` cubre arranque y enlace externo, con y sin sesión.
+
+### Reto 2 de S4: pérdida inesperada de sesión
+
+`AuthBloc` observa `authStateChanges`. Si la fuente emite `null` después de
+una sesión activa, marca una interrupción inesperada y entrega un mensaje
+sin atribuir una causa concreta al token. `GoRouterRefreshStream` actualiza
+el guardián: desde Perfil se abre Login y desaparecen los datos privados.
+El `ScaffoldMessenger` de `WalletApp` presenta el aviso y la acción
+«Volver a iniciar sesión» en la ruta nueva. Un cierre voluntario no muestra
+ese aviso; después de reingresar se abre Billetera, sin recuperar el Perfil
+que quedó protegido.
+
+La prueba de navegación inyecta un stream controlado, emite `null` desde
+Perfil y verifica el mensaje, la acción, la ausencia de datos privados y el
+reingreso. Las pruebas del BLoC cubren además la distinción con cierre
+voluntario y la respuesta tardía de una edición de perfil. Esta simulación
+no fuerza la expiración real de un token de Firebase.
