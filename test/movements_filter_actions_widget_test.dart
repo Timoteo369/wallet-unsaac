@@ -70,6 +70,11 @@ class _FilterActionsRepository implements WalletRepository {
     _movements.clear();
     return _summary;
   }
+
+  @override
+  Stream<WalletSummary> watchSummary() async* {
+    yield await loadSummary();
+  }
 }
 
 void main() {

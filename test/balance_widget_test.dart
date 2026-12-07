@@ -45,6 +45,11 @@ abstract class ReadOnlyWalletRepository implements WalletRepository {
   Future<WalletSummary> clearMovements() async {
     throw UnsupportedError('Operación no admitida en esta prueba.');
   }
+
+  @override
+  Stream<WalletSummary> watchSummary() async* {
+    yield await loadSummary();
+  }
 }
 
 /// Repositorio que permite controlar cuándo termina la consulta.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -15,6 +17,22 @@ class InMemoryWalletRepository implements WalletRepository {
 
   final Duration latency;
   final List<Movement> _movements;
+  final StreamController<WalletSummary> _changes =
+      StreamController<WalletSummary>.broadcast();
+
+  @override
+  Stream<WalletSummary> watchSummary() =>
+      Stream<WalletSummary>.multi((controller) {
+        final subscription = _changes.stream.listen(
+          controller.add,
+          onError: controller.addError,
+          onDone: controller.close,
+        );
+        controller.onCancel = subscription.cancel;
+        controller.add(_snapshot());
+      });
+
+  Future<void> dispose() => _changes.close();
 
   /// Obtiene el resumen financiero actual.
   @override
@@ -29,8 +47,9 @@ class InMemoryWalletRepository implements WalletRepository {
     await _simulateNetwork();
 
     _movements.add(movement);
-
-    return _snapshot();
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
   }
 
   /// Elimina los movimientos que tengan el identificador indicado.
@@ -41,8 +60,9 @@ class InMemoryWalletRepository implements WalletRepository {
     await _simulateNetwork();
 
     _movements.removeWhere((movement) => movement.id == movementId);
-
-    return _snapshot();
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
   }
 
   /// Actualiza un movimiento existente utilizando su identificador.
@@ -66,7 +86,9 @@ class InMemoryWalletRepository implements WalletRepository {
     _movements[index] = movement;
 
     // Devolver una copia inmutable del resumen actualizado.
-    return _snapshot();
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
   }
 
   /// Vacía completamente el historial de movimientos.
@@ -75,8 +97,9 @@ class InMemoryWalletRepository implements WalletRepository {
     await _simulateNetwork();
 
     _movements.clear();
-
-    return _snapshot();
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
   }
 
   /// Simula el tiempo de respuesta de una operación de red.

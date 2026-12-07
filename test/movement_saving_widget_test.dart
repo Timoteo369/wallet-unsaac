@@ -68,6 +68,11 @@ class _DeferredSavingRepository implements WalletRepository {
   Future<WalletSummary> clearMovements() async {
     throw UnsupportedError('Operación no utilizada en esta prueba.');
   }
+
+  @override
+  Stream<WalletSummary> watchSummary() async* {
+    yield await loadSummary();
+  }
 }
 
 void main() {

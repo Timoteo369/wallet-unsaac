@@ -12,6 +12,12 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_state.
 class BalanceCubit extends Cubit<BalanceState> {
   /// Repositorio utilizado para consultar los datos financieros.
   final WalletRepository _repository;
+  int _sessionGeneration = 0;
+
+  void resetForSession() {
+    ++_sessionGeneration;
+    if (!isClosed) emit(const BalanceInitial());
+  }
 
   /// Inicializa el Cubit en BalanceInitial.
   BalanceCubit(this._repository) : super(const BalanceInitial());
@@ -28,6 +34,7 @@ class BalanceCubit extends Cubit<BalanceState> {
     if (isClosed) return;
 
     // Indicar que comenzó la consulta.
+    final generation = _sessionGeneration;
     emit(const BalanceLoading());
 
     try {
@@ -36,13 +43,13 @@ class BalanceCubit extends Cubit<BalanceState> {
 
       // La consulta es asíncrona.
       // El Cubit podría haberse cerrado mientras esperaba.
-      if (isClosed) return;
+      if (isClosed || generation != _sessionGeneration) return;
 
       // Emitir el resumen recuperado correctamente.
       emit(BalanceSuccess(summary));
     } catch (_) {
       // Evitar emitir errores después del cierre.
-      if (isClosed) return;
+      if (isClosed || generation != _sessionGeneration) return;
 
       // Informar que ocurrió un problema.
       emit(

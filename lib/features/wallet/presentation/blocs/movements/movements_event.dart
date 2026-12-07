@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
@@ -77,4 +78,29 @@ final class MovementsFilterChanged extends MovementsEvent {
   /// Permite que Equatable compare eventos por su filtro.
   @override
   List<Object?> get props => [filter];
+}
+
+/// Activa o cancela la observación financiera para la sesión indicada.
+final class MovementsSessionChanged extends MovementsEvent {
+  const MovementsSessionChanged(this.uid);
+  final String? uid;
+  @override
+  List<Object?> get props => [uid];
+}
+
+/// Evento interno: un snapshot de la suscripción vigente.
+final class MovementsSummaryArrived extends MovementsEvent {
+  const MovementsSummaryArrived(this.generation, this.summary);
+  final int generation;
+  final WalletSummary summary;
+  @override
+  List<Object?> get props => [generation, summary];
+}
+
+/// Evento interno: fallo de la suscripción vigente.
+final class MovementsWatchFailed extends MovementsEvent {
+  const MovementsWatchFailed(this.generation);
+  final int generation;
+  @override
+  List<Object?> get props => [generation];
 }

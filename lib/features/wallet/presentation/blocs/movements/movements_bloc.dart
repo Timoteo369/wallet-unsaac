@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
@@ -19,6 +21,9 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   /// Inicializa el BLoC y registra los manejadores de eventos.
   MovementsBloc._internal(this._repository) : super(const MovementsInitial()) {
     on<MovementsStarted>(_onStarted);
+    on<MovementsSessionChanged>(_onSessionChanged);
+    on<MovementsSummaryArrived>(_onSummaryArrived);
+    on<MovementsWatchFailed>(_onWatchFailed);
     on<MovementAdded>(_onAdded);
     on<MovementRemoved>(_onRemoved);
     on<MovementUpdated>(_onUpdated);
@@ -29,6 +34,70 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
 
   /// Repositorio recibido mediante inyección de dependencias.
   final WalletRepository _repository;
+  StreamSubscription<WalletSummary>? _watchSubscription;
+  int _sessionGeneration = 0;
+  String? _watchedUid;
+
+  Future<void> _onSessionChanged(
+    MovementsSessionChanged event,
+    Emitter<MovementsState> emit,
+  ) async {
+    if (_watchedUid == event.uid) return;
+    _watchedUid = event.uid;
+    final generation = ++_sessionGeneration;
+    await _watchSubscription?.cancel();
+    _watchSubscription = null;
+    if (emit.isDone || generation != _sessionGeneration) return;
+    emit(const MovementsInitial());
+    if (event.uid == null) return;
+    emit(const MovementsLoading());
+    _watchSubscription = _repository.watchSummary().listen(
+      (summary) {
+        if (!isClosed) add(MovementsSummaryArrived(generation, summary));
+      },
+      onError: (Object _, StackTrace _) {
+        if (!isClosed) add(MovementsWatchFailed(generation));
+      },
+    );
+  }
+
+  void _onSummaryArrived(
+    MovementsSummaryArrived event,
+    Emitter<MovementsState> emit,
+  ) {
+    if (event.generation != _sessionGeneration || _watchedUid == null) return;
+    final filter = switch (state) {
+      MovementsReady(:final filter) => filter,
+      MovementsFailure(:final filter) => filter,
+      _ => MovementFilter.all,
+    };
+    emit(MovementsReady(event.summary, filter: filter));
+  }
+
+  void _onWatchFailed(
+    MovementsWatchFailed event,
+    Emitter<MovementsState> emit,
+  ) {
+    if (event.generation != _sessionGeneration || _watchedUid == null) return;
+    emit(
+      MovementsFailure(
+        loadFailureMessage,
+        summary: _getPreviousSummary(state),
+        filter: switch (state) {
+          MovementsReady(:final filter) => filter,
+          MovementsFailure(:final filter) => filter,
+          _ => MovementFilter.all,
+        },
+      ),
+    );
+  }
+
+  @override
+  Future<void> close() async {
+    ++_sessionGeneration;
+    await _watchSubscription?.cancel();
+    await super.close();
+  }
 
   // ============================================================
   // MENSAJES DE ERROR
@@ -213,15 +282,16 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       };
     }
 
+    final generation = _sessionGeneration;
     try {
       final updatedSummary = await operation();
 
-      if (emit.isDone) return;
+      if (emit.isDone || generation != _sessionGeneration) return;
 
       // Actualizar los datos sin restablecer el filtro.
       emit(MovementsReady(updatedSummary, filter: currentFilter()));
     } on Exception {
-      if (emit.isDone) return;
+      if (emit.isDone || generation != _sessionGeneration) return;
 
       // Conservar tanto el historial como el filtro
       // si la operación falla.

@@ -1338,7 +1338,8 @@ el color semilla y el estado de navegación se conservan durante la ejecución;
 no se garantiza su restauración al terminar el proceso. `am force-stop`
 detiene la app y no equivale a cerrar sesión: Firebase puede restaurarla al
 arrancar. Para comprobar rutas sin sesión se debe cerrar sesión desde Perfil.
-Los saldos y movimientos son datos de demostración, sin persistencia remota.
+Al cierre de S4, los saldos y movimientos eran datos de demostración, sin
+persistencia remota.
 El guardián protege la navegación; la autorización de datos en un backend
 requiere además controles propios del servidor.
 
@@ -1361,3 +1362,67 @@ requiere además controles propios del servidor.
 La implementación y sus tres retos están integrados localmente en `sesion-04`.
 La publicación requiere autorización del propietario; esta lista no implica
 que los commits locales hayan sido enviados a GitHub.
+
+
+## Sesión 05 — Taller D3: Cloud Firestore
+
+La app utiliza `FirestoreWalletRepository` cuando Firebase está listo y
+`InMemoryWalletRepository` en modo local. El contrato `WalletRepository`
+conserva lectura, registro, edición, eliminación y limpieza, y agrega
+`watchSummary()`. `MovementsBloc` administra el stream y descarta datos de
+sesiones anteriores; `BalanceCubit` invalida lecturas pendientes al cambiar de
+usuario. El dominio no importa Firestore.
+
+### Modelo y mapeador
+
+Ruta: `users/{uid}/transactions/{txId}`. El UID procede de Authentication y
+el ID del movimiento del documento, sin duplicarlo como campo. La
+subcolección facilita consultas aisladas y reglas por propietario.
+
+| Campo | Tipo | Restricción inicial |
+|---|---|---|
+| `title` | string | 1–120 caracteres |
+| `category` | string | hasta 60 caracteres |
+| `amount` | number | mayor que 0 y hasta 1 000 000 |
+| `type` | string | `income` o `expense` |
+| `date` | Timestamp | fecha del movimiento |
+
+`MovementFirestoreMapper` traduce `DateTime` y `Timestamp`, reconstruye el
+ID documental y tolera campos faltantes al leer. La escritura produce solo
+los cinco campos. Las reglas rechazan escrituras malformadas.
+
+### Seguridad, índice y caché
+
+`firestore.rules` exige autenticación y UID igual al de la ruta. Solo el
+dueño puede leer o eliminar transacciones; crear y actualizar requieren
+campos válidos. El documento `users/{uid}` no puede borrarse desde el cliente.
+
+| Operación | Propietario | Otro usuario | Sin sesión |
+|---|---|---|---|
+| Leer | Permitido | Denegado | Denegado |
+| Crear o actualizar | Permitido con datos válidos | Denegado | Denegado |
+| Eliminar | Permitido | Denegado | Denegado |
+
+`firestore.indexes.json` declara `transactions`: `type` ascendente y `date`
+descendente. La consulta principal ordena por `date` y usa el índice de un
+campo. La caché sin conexión no reemplaza reglas del servidor: una escritura
+visible localmente puede seguir pendiente; solo la confirmación del servidor
+acredita su persistencia.
+
+### Verificación D3
+
+Se añadieron pruebas de mapeo `DateTime`/`Timestamp`, ID documental, campos
+faltantes, stream local, cambio A→B y escritura tardía. La última suite del
+taller aprobó **173/173** pruebas reales (167 heredadas y 6 nuevas) y
+`flutter analyze --no-pub` quedó limpio. El APK debug compiló. Con
+autorización se desplegaron reglas e índice en `wallet-unsaac-fc514`. Las
+capturas privadas verifican un movimiento persistente, otra cuenta vacía y
+simulaciones permitida y denegadas, incluidos acceso sin sesión y dato
+inválido. Las capturas y los PDF están fuera de Git.
+
+- [x] Colección por usuario, mapper y repositorios reactivos.
+- [x] Reglas de propiedad e índice publicados.
+- [x] Pruebas, análisis, APK y verificaciones manuales del taller.
+
+Los tres retos se desarrollarán en ramas separadas y se documentarán tras
+integrarlos.

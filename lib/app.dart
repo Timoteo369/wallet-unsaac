@@ -15,6 +15,7 @@ import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/data/repositories/firestore_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
@@ -54,11 +55,17 @@ class _WalletAppState extends State<WalletApp> {
   late final MovementsBloc _movementsBloc;
   late final AuthBloc _authBloc;
   late final AppRouter _appRouter;
+  late final StreamSubscription<AuthState> _authSubscription;
+  String? _walletUid;
 
   @override
   void initState() {
     super.initState();
-    _walletRepository = widget.repository ?? InMemoryWalletRepository();
+    _walletRepository =
+        widget.repository ??
+        (widget.firebaseStatus.isReady
+            ? FirestoreWalletRepository()
+            : InMemoryWalletRepository());
     _authRepository =
         widget.authRepository ??
         (widget.firebaseStatus.isReady
@@ -67,14 +74,27 @@ class _WalletAppState extends State<WalletApp> {
     _themeCubit = ThemeCubit(initialMode: widget.initialThemeMode);
     _privacyCubit = PrivacyCubit();
     _balanceCubit = BalanceCubit(_walletRepository);
-    _movementsBloc = MovementsBloc(repository: _walletRepository)
-      ..add(const MovementsStarted());
-    _authBloc = AuthBloc(repository: _authRepository)..add(const AuthStarted());
+    _movementsBloc = MovementsBloc(repository: _walletRepository);
+    _authBloc = AuthBloc(repository: _authRepository);
+    _authSubscription = _authBloc.stream.listen(_syncWalletSession);
+    _authBloc.add(const AuthStarted());
     _appRouter = AppRouter(
       authBloc: _authBloc,
       firebaseStatus: widget.firebaseStatus,
       initialLocation: widget.initialLocation,
     );
+  }
+
+  void _syncWalletSession(AuthState state) {
+    final String? uid = switch (state) {
+      AuthAuthenticated(:final user) => user.uid,
+      AuthUnauthenticated() => null,
+      _ => _walletUid,
+    };
+    if (uid == _walletUid) return;
+    _walletUid = uid;
+    _balanceCubit.resetForSession();
+    _movementsBloc.add(MovementsSessionChanged(uid));
   }
 
   static String? _message(AuthState state) => switch (state) {
@@ -115,11 +135,16 @@ class _WalletAppState extends State<WalletApp> {
   @override
   void dispose() {
     _appRouter.dispose();
+    unawaited(_authSubscription.cancel());
     unawaited(_authBloc.close());
     unawaited(_movementsBloc.close());
     unawaited(_balanceCubit.close());
     unawaited(_privacyCubit.close());
     unawaited(_themeCubit.close());
+    if (widget.repository == null &&
+        _walletRepository is InMemoryWalletRepository) {
+      unawaited(_walletRepository.dispose());
+    }
     if (widget.authRepository == null &&
         _authRepository is InMemoryAuthRepository) {
       unawaited(_authRepository.dispose());

@@ -9,6 +9,9 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dar
 /// En la Sesión 1 se utiliza una implementación en memoria.
 /// Posteriormente podrá sustituirse por Firestore.
 abstract interface class WalletRepository {
+  /// Observa el resumen y recibe una emisión tras cada cambio.
+  Stream<WalletSummary> watchSummary();
+
   /// Obtiene el resumen financiero completo.
   Future<WalletSummary> loadSummary();
 

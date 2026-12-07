@@ -67,6 +67,11 @@ class FakeWalletRepository implements WalletRepository {
   Future<WalletSummary> clearMovements() async {
     throw UnsupportedError('Esta prueba solo admite consultas.');
   }
+
+  @override
+  Stream<WalletSummary> watchSummary() async* {
+    yield await loadSummary();
+  }
 }
 
 void main() {

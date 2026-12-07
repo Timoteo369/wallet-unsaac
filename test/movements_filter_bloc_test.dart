@@ -68,6 +68,11 @@ class _FilterTestRepository implements WalletRepository {
   Future<WalletSummary> clearMovements() async {
     throw UnsupportedError('No utilizado en estas pruebas');
   }
+
+  @override
+  Stream<WalletSummary> watchSummary() async* {
+    yield await loadSummary();
+  }
 }
 
 void main() {
