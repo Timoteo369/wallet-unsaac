@@ -20,6 +20,10 @@ class _SessionRepository implements WalletRepository {
   Future<WalletSummary> addMovement(Movement movement) async =>
       pendingAdd == null ? current : await pendingAdd!.future;
   @override
+  Future<WalletSummary> softDelete(String movementId) =>
+      removeMovement(movementId);
+
+  @override
   Future<WalletSummary> removeMovement(String movementId) async => current;
   @override
   Future<WalletSummary> updateMovement(Movement movement) async => current;

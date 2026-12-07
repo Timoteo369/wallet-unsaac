@@ -34,7 +34,9 @@ class FirestoreWalletRepository implements WalletRepository {
   WalletSummary _summary(QuerySnapshot<Map<String, dynamic>> snapshot) =>
       WalletSummary(
         movements: List<Movement>.unmodifiable(
-          snapshot.docs.map(MovementFirestoreMapper.fromSnapshot),
+          snapshot.docs
+              .map(MovementFirestoreMapper.fromSnapshot)
+              .where((movement) => !movement.isDeleted),
         ),
       );
 
@@ -68,8 +70,17 @@ class FirestoreWalletRepository implements WalletRepository {
 
   @override
   Future<WalletSummary> removeMovement(String movementId) async {
+    return softDelete(movementId);
+  }
+
+  @override
+  Future<WalletSummary> softDelete(String movementId) async {
     final uid = await _uid();
-    await _transactions(uid).doc(movementId).delete();
+    final reference = _transactions(uid).doc(movementId);
+    final snapshot = await reference.get();
+    if (snapshot.exists && snapshot.data()?['deletedAt'] == null) {
+      await reference.update({'deletedAt': FieldValue.serverTimestamp()});
+    }
     return _summary(await _ordered(uid).get());
   }
 
@@ -77,12 +88,15 @@ class FirestoreWalletRepository implements WalletRepository {
   Future<WalletSummary> clearMovements() async {
     final uid = await _uid();
     final collection = _transactions(uid);
-    while (true) {
-      final page = await collection.limit(450).get();
-      if (page.docs.isEmpty) break;
+    final documents = (await collection.get()).docs
+        .where((document) => document.data()['deletedAt'] == null)
+        .toList();
+    for (var offset = 0; offset < documents.length; offset += 450) {
       final batch = _firestore.batch();
-      for (final document in page.docs) {
-        batch.delete(document.reference);
+      for (final document in documents.skip(offset).take(450)) {
+        batch.update(document.reference, {
+          'deletedAt': FieldValue.serverTimestamp(),
+        });
       }
       await batch.commit();
     }

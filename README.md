@@ -1426,3 +1426,17 @@ inválido. Las capturas y los PDF están fuera de Git.
 
 Los tres retos se desarrollarán en ramas separadas y se documentarán tras
 integrarlos.
+
+### Reto 2 de S5: borrado lógico (rama independiente)
+
+Cada transacción puede tener `deletedAt` (`Timestamp` o `null`). Los documentos
+anteriores sin este campo siguen activos. `removeMovement`, `softDelete` y
+`clearMovements` marcan los documentos activos con fecha de eliminación;
+`watchSummary` y `loadSummary` excluyen esas transacciones de la lista y los
+totales. El ID documental permanece para una futura papelera o restauración.
+El modo local aplica la misma regla y permite consultar `archivedMovements`.
+
+Las reglas admiten el campo opcional y su tipo, permiten marcar como eliminado
+solo un documento activo del propietario y deniegan la eliminación física.
+Esta rama prepara reglas locales; su despliegue requiere autorización antes de
+verificar la operación en Android y Firestore.

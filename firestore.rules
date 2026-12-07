@@ -5,20 +5,29 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
     function validTransaction(data) {
-      return data.keys().hasOnly(['title', 'category', 'amount', 'type', 'date'])
+      return data.keys().hasOnly(['title', 'category', 'amount', 'type', 'date', 'deletedAt'])
         && data.keys().hasAll(['title', 'category', 'amount', 'type', 'date'])
         && data.title is string && data.title.size() > 0 && data.title.size() <= 120
         && data.category is string && data.category.size() <= 60
         && data.amount is number && data.amount > 0 && data.amount <= 1000000
         && data.type in ['income', 'expense']
-        && data.date is timestamp;
+        && data.date is timestamp
+        && (!data.keys().hasAny(['deletedAt'])
+          || data.deletedAt == null || data.deletedAt is timestamp);
+    }
+    function activeTransaction(data) {
+      return !data.keys().hasAny(['deletedAt']) || data.deletedAt == null;
     }
     match /users/{uid} {
       allow read, create, update: if owns(uid);
       allow delete: if false;
       match /transactions/{txId} {
-        allow read, delete: if owns(uid);
-        allow create, update: if owns(uid) && validTransaction(request.resource.data);
+        allow read: if owns(uid);
+        allow create: if owns(uid) && validTransaction(request.resource.data)
+          && activeTransaction(request.resource.data);
+        allow update: if owns(uid) && activeTransaction(resource.data)
+          && validTransaction(request.resource.data);
+        allow delete: if false;
       }
     }
   }

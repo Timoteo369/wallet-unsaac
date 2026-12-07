@@ -18,6 +18,7 @@ class Movement extends Equatable {
     required this.amount,
     required this.type,
     required this.date,
+    this.deletedAt,
   });
 
   final String id;
@@ -26,6 +27,9 @@ class Movement extends Equatable {
   final double amount;
   final MovementType type;
   final DateTime date;
+  final DateTime? deletedAt;
+
+  bool get isDeleted => deletedAt != null;
 
   /// Indica si el movimiento es un ingreso.
   bool get isIncome => type == MovementType.income;
@@ -43,6 +47,7 @@ class Movement extends Equatable {
     double? amount,
     MovementType? type,
     DateTime? date,
+    DateTime? deletedAt,
   }) {
     return Movement(
       id: id,
@@ -51,10 +56,19 @@ class Movement extends Equatable {
       amount: amount ?? this.amount,
       type: type ?? this.type,
       date: date ?? this.date,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
   /// Atributos que participan en la comparación por valor.
   @override
-  List<Object?> get props => [id, title, category, amount, type, date];
+  List<Object?> get props => [
+    id,
+    title,
+    category,
+    amount,
+    type,
+    date,
+    deletedAt,
+  ];
 }

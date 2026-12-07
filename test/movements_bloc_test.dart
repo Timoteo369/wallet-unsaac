@@ -54,6 +54,10 @@ class _FakeWalletRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> softDelete(String movementId) =>
+      removeMovement(movementId);
+
+  @override
   Future<WalletSummary> removeMovement(String movementId) async {
     // Simular un error al eliminar un movimiento.
     if (failToRemove) {

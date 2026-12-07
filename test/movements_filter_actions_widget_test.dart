@@ -57,6 +57,10 @@ class _FilterActionsRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> softDelete(String movementId) =>
+      removeMovement(movementId);
+
+  @override
   Future<WalletSummary> removeMovement(String movementId) async {
     removeCount++;
 

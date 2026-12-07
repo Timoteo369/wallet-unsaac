@@ -39,6 +39,10 @@ class _FilterWidgetRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> softDelete(String movementId) =>
+      removeMovement(movementId);
+
+  @override
   Future<WalletSummary> removeMovement(String movementId) async {
     _movements.removeWhere((movement) => movement.id == movementId);
     return _summary;
