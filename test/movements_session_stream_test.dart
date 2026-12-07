@@ -25,6 +25,9 @@ class _SessionRepository implements WalletRepository {
   Future<WalletSummary> updateMovement(Movement movement) async => current;
   @override
   Future<WalletSummary> clearMovements() async => current;
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) => watchSummary();
 }
 
 Future<void> _settle() =>

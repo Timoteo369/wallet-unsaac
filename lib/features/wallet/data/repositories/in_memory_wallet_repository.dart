@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/month_range.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
@@ -31,6 +32,19 @@ class InMemoryWalletRepository implements WalletRepository {
         controller.onCancel = subscription.cancel;
         controller.add(_snapshot());
       });
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) {
+    final range = MonthRange.forMonth(month);
+    return watchSummary().map((summary) {
+      final movements =
+          summary.movements
+              .where((movement) => range.contains(movement.date))
+              .toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
+      return WalletSummary(movements: List<Movement>.unmodifiable(movements));
+    }).distinct();
+  }
 
   Future<void> dispose() => _changes.close();
 

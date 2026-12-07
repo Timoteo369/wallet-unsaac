@@ -12,6 +12,9 @@ abstract interface class WalletRepository {
   /// Observa el resumen y recibe una emisión tras cada cambio.
   Stream<WalletSummary> watchSummary();
 
+  /// Observa únicamente los movimientos del mes indicado.
+  Stream<WalletSummary> watchMonth(DateTime month);
+
   /// Obtiene el resumen financiero completo.
   Future<WalletSummary> loadSummary();
 

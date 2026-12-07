@@ -50,6 +50,9 @@ abstract class ReadOnlyWalletRepository implements WalletRepository {
   Stream<WalletSummary> watchSummary() async* {
     yield await loadSummary();
   }
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) => watchSummary();
 }
 
 /// Repositorio que permite controlar cuándo termina la consulta.
