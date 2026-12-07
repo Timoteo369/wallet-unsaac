@@ -26,7 +26,7 @@ La Sesión 03 incorpora registro, inicio y cierre de sesión, persistencia de au
 | Pruebas de `MovementsBloc` | 9 aprobadas |
 | Compilación Android | APK de depuración generado correctamente después de la migración a Material UI |
 | Plataforma utilizada | Android, emulador Pixel 4 |
-| `flutter test` | 127 pruebas aprobadas |
+| `flutter test` | 121 pruebas aprobadas en la base S3 |
 | Pruebas de `AuthBloc` | 9 aprobadas |
 | Pruebas de validadores | 9 aprobadas |
 | Pruebas del mapper de errores | 12 aprobadas |
@@ -861,6 +861,13 @@ No se almacenan contraseñas ni tokens de autenticación mediante `SharedPrefere
 
 ### Modo local
 
+La cuenta de demostración en memoria solo se precarga si se define
+WALLET_DEMO_PASSWORD al compilar. Se puede usar
+`flutter run --dart-define-from-file=../demo.local.json` con un JSON
+privado fuera del repositorio. Usa exclusivamente datos ficticios porque
+los valores de compilación quedan incluidos en la aplicación. El repositorio
+local también permite registrar cuentas efímeras sin precargar la demo.
+
 Si Firebase está inicializado, la aplicación utiliza `FirebaseAuthRepository`.
 
 Si Firebase no está disponible, se dispone de `InMemoryAuthRepository` para demostraciones y pruebas. Esta implementación mantiene sus datos únicamente en memoria y no constituye autenticación real.
@@ -901,7 +908,7 @@ Se emplea `FakeAuthRepository` para evaluar el comportamiento de la autenticaci�
 | Widget Tests de autenticación | 4 |
 | **Total de pruebas nuevas** | **34** |
 
-La suite completa alcanzó **121 pruebas aprobadas**, incluyendo las 87 pruebas existentes antes de incorporar los tests de autenticación.
+La suite completa alcanzó **121 pruebas aprobadas en la base S3**, incluyendo las 87 pruebas existentes antes de incorporar los tests de autenticación.
 
 Comandos de verificación:
 
@@ -1015,3 +1022,89 @@ Se conservaron capturas de la pantalla de inicio de sesión,
 el formulario de recuperación, el mensaje de confirmación
 y el correo recibido. Los datos personales y enlaces de
 recuperación deben ocultarse antes de incorporarlos al informe.
+
+## Reto 2 de la Sesión 03: Edición del nombre para mostrar
+
+**Rama:** `sesion-03-reto-2`
+
+### Objetivo
+
+Permitir que un usuario autenticado modifique su nombre visible
+desde Wallet UNSAAC, manteniendo su identificador único (UID),
+correo electrónico y sesión de autenticación.
+
+### Implementación
+
+- **AuthRepository:** incorpora `updateDisplayName(String name)`.
+- **FirebaseAuthRepository:** actualiza el perfil del usuario
+  mediante Firebase Authentication y recupera sus datos.
+- **InMemoryAuthRepository:** simula la actualización y conserva
+  los cambios durante la vida del repositorio.
+- **AuthUser:** utiliza los atributos `uid`, `email` y `displayName`,
+  junto con los getters `initial` y `label`.
+- **AuthBloc:** gestiona `AuthDisplayNameUpdateRequested` y emite
+  un nuevo estado `AuthAuthenticated` con el perfil actualizado.
+- **EditDisplayNameDialog:** permite editar el nombre desde un
+  formulario independiente, con validación de campos vacíos.
+- **WalletHomePage:** incorpora la opción «Editar perfil»,
+  el saludo personalizado y la inicial del usuario en el avatar.
+
+### Validaciones y seguridad
+
+- No se admiten nombres vacíos o compuestos solo por espacios.
+- Los nombres se normalizan eliminando espacios externos.
+- La edición no modifica el UID ni el correo electrónico.
+- La operación requiere una sesión autenticada.
+- Si ocurre un error, se conserva el perfil anterior.
+- La interfaz no accede directamente a Firebase Authentication.
+- Cuando no existe un nombre personalizado, el menú muestra
+  «Mi perfil» para evitar repetir el correo electrónico.
+
+### Pruebas automatizadas
+
+Se incorporaron 14 pruebas nuevas:
+
+| Grupo | Cantidad |
+|---|---:|
+| Actualización del repositorio en memoria | 4 |
+| Actualización mediante AuthBloc | 4 |
+| Formulario de edición de perfil | 4 |
+| Integración entre WalletHomePage y AuthBloc | 2 |
+| **Total de pruebas nuevas** | **14** |
+
+Las verificaciones incluyen conservación del UID, normalización del
+nombre, rechazo de valores vacíos, manejo de errores, cancelación
+del formulario y actualización de la interfaz sin cerrar sesión.
+
+**Resultado de la rama:** 135 pruebas aprobadas y análisis estático
+sin observaciones.
+
+### Validación manual en Android
+
+La aplicación se compiló e instaló en un emulador Android.
+Se verificó lo siguiente:
+
+- Acceso al menú de cuenta desde Wallet UNSAAC.
+- Apertura del formulario «Editar perfil».
+- Actualización del nombre visible.
+- Actualización inmediata del saludo y la inicial del avatar.
+- Conservación de la sesión durante la operación.
+- Persistencia del nombre y de la sesión después de detener
+  y volver a abrir el proceso de la aplicación.
+
+La validación funcional se realizó con Firebase Authentication
+configurado en el proyecto Wallet UNSAAC.
+
+### Evidencias
+
+Se obtuvieron capturas del menú de cuenta, del formulario de edición,
+del nombre actualizado y de la aplicación después del reinicio.
+
+Antes de incorporarlas al informe académico, se deben ocultar
+las direcciones personales de correo electrónico.
+
+### Alcance
+
+Este reto modifica únicamente el perfil de autenticación.
+Los movimientos financieros continúan utilizando el repositorio
+de demostración de Wallet UNSAAC.

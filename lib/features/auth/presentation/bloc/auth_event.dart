@@ -56,3 +56,17 @@ final class AuthPasswordResetRequested extends AuthEvent {
   @override
   List<Object?> get props => [email];
 }
+
+/// Reto 2: solicita actualizar el nombre visible del usuario.
+///
+/// La interfaz solo comunica la intención.
+/// AuthBloc delega la operación al repositorio.
+final class AuthDisplayNameUpdateRequested extends AuthEvent {
+  const AuthDisplayNameUpdateRequested({required this.name});
+
+  /// Nuevo nombre visible solicitado.
+  final String name;
+
+  @override
+  List<Object?> get props => [name];
+}

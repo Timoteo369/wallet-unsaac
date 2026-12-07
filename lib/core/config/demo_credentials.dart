@@ -8,5 +8,5 @@ abstract final class DemoCredentials {
   static const String email = 'demo@example.com';
 
   /// Contraseña de la cuenta de prueba.
-  static const String password = 'Demo12345!';
+  static const String password = String.fromEnvironment('WALLET_DEMO_PASSWORD');
 }

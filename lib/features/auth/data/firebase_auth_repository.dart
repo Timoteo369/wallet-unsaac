@@ -47,6 +47,52 @@ class FirebaseAuthRepository implements AuthRepository {
     );
   }
 
+  /// Actualiza el nombre del usuario en Firebase Authentication.
+  @override
+  Future<AuthUser> updateDisplayName(String name) async {
+    final normalizedName = name.trim();
+
+    // Impide guardar un nombre vacío.
+    if (normalizedName.isEmpty) {
+      throw const AuthException(
+        AuthFailureReason.unknown,
+        'El nombre no puede estar vacío.',
+      );
+    }
+
+    // Solo los usuarios autenticados pueden modificar su perfil.
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw const AuthException(
+        AuthFailureReason.invalidCredentials,
+        'Debes iniciar sesión para modificar tu perfil.',
+      );
+    }
+
+    try {
+      // Guarda el nombre en el perfil de Firebase.
+      await user.updateDisplayName(normalizedName);
+
+      // Recupera los datos actualizados del servidor.
+      await user.reload();
+
+      final updatedUser = _auth.currentUser;
+
+      if (updatedUser == null) {
+        throw const AuthException(
+          AuthFailureReason.unknown,
+          'No se pudo recuperar el perfil actualizado.',
+        );
+      }
+
+      // Devuelve una nueva entidad independiente de Firebase.
+      return _toAuthUser(updatedUser)!;
+    } on fb.FirebaseAuthException catch (error) {
+      throw FirebaseAuthErrorMapper.map(error);
+    }
+  }
+
   /// Cierra la sesión activa.
   @override
   Future<void> signOut() async {

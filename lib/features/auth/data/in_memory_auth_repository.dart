@@ -11,7 +11,12 @@ import '../domain/auth_user.dart';
 /// Se utiliza exclusivamente para demostraciones y pruebas.
 /// No almacena información de manera persistente.
 class InMemoryAuthRepository implements AuthRepository {
-  InMemoryAuthRepository({this.latency = const Duration(milliseconds: 250)}) {
+  InMemoryAuthRepository({
+    this.latency = const Duration(milliseconds: 250),
+    String demoPassword = DemoCredentials.password,
+  }) {
+    if (demoPassword.isEmpty) return;
+
     // Inicializa una cuenta de demostración.
     final demo = AuthUser(
       uid: 'local-demo',
@@ -22,7 +27,7 @@ class InMemoryAuthRepository implements AuthRepository {
     final key = _normalize(demo.email);
 
     _users[key] = demo;
-    _passwords[key] = DemoCredentials.password;
+    _passwords[key] = demoPassword;
   }
 
   /// Tiempo de respuesta simulado.
@@ -126,6 +131,48 @@ class InMemoryAuthRepository implements AuthRepository {
     //
     // La validación del formato se realizará
     // antes de enviar la solicitud desde la interfaz.
+  }
+
+  /// Actualiza el nombre visible del usuario local.
+  @override
+  Future<AuthUser> updateDisplayName(String name) async {
+    await _simulateNetwork();
+
+    final normalizedName = name.trim();
+
+    // Rechaza nombres vacíos o formados solamente por espacios.
+    if (normalizedName.isEmpty) {
+      throw const AuthException(
+        AuthFailureReason.unknown,
+        'El nombre no puede estar vacío.',
+      );
+    }
+
+    final previousUser = _currentUser;
+
+    // No permite actualizar el perfil sin una sesión activa.
+    if (previousUser == null) {
+      throw const AuthException(
+        AuthFailureReason.invalidCredentials,
+        'Debes iniciar sesión para modificar tu perfil.',
+      );
+    }
+
+    // Crea una nueva entidad, conservando el UID y el correo.
+    final updatedUser = AuthUser(
+      uid: previousUser.uid,
+      email: previousUser.email,
+      displayName: normalizedName,
+    );
+
+    // Actualiza los datos de la sesión y del repositorio.
+    _currentUser = updatedUser;
+    _users[_normalize(updatedUser.email)] = updatedUser;
+
+    // Notifica el cambio a los observadores.
+    _changes.add(updatedUser);
+
+    return updatedUser;
   }
 
   /// Cierra la sesión activa.

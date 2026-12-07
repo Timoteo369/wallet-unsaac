@@ -19,6 +19,11 @@ abstract interface class AuthRepository {
   /// Registra una cuenta utilizando correo y contraseña.
   Future<AuthUser> register({required String email, required String password});
 
+  /// Actualiza el nombre visible del usuario autenticado.
+  ///
+  /// Devuelve la entidad actualizada conservando su UID y correo.
+  Future<AuthUser> updateDisplayName(String name);
+
   /// Cierra la sesión del usuario actual.
   Future<void> signOut();
 

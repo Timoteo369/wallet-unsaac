@@ -23,6 +23,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     // Reto 1: recuperación de contraseña.
     on<AuthPasswordResetRequested>(_onPasswordReset);
+
+    // Reto 2: edición del nombre visible.
+    on<AuthDisplayNameUpdateRequested>(_onDisplayNameUpdate);
   }
 
   final AuthRepository _repository;
@@ -188,6 +191,59 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       // Fallo inesperado, sin exponer detalles internos.
       emit(const AuthUnauthenticated(message: AuthMessages.unknown));
+    }
+  }
+
+  /// Reto 2: actualiza el nombre visible del usuario autenticado.
+  ///
+  /// Conserva la sesión y comunica a la interfaz
+  /// tanto el resultado exitoso como posibles errores.
+  Future<void> _onDisplayNameUpdate(
+    AuthDisplayNameUpdateRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    // Solo un usuario autenticado puede modificar su perfil.
+    final previousState = state;
+
+    if (previousState is! AuthAuthenticated) {
+      return;
+    }
+
+    // Indica que la operación está en ejecución.
+    emit(const AuthLoading());
+
+    try {
+      // Delega la actualización al repositorio.
+      final updatedUser = await _repository.updateDisplayName(event.name);
+
+      // Evita emitir estados si el manejador ya terminó.
+      if (emit.isDone) return;
+
+      // Firebase puede conservar el mismo UID y correo;
+      // únicamente cambia la representación del perfil.
+      //
+      // Emitimos el nuevo estado explícitamente porque
+      // authStateChanges() no garantiza notificar cambios
+      // realizados únicamente en displayName.
+      emit(
+        AuthAuthenticated(
+          updatedUser,
+          message: 'Nombre actualizado correctamente.',
+        ),
+      );
+    } on AuthException catch (error) {
+      if (emit.isDone) return;
+
+      // Si falla la actualización, el usuario continúa
+      // autenticado con la información anterior.
+      emit(AuthAuthenticated(previousState.user, message: error.message));
+    } on Exception {
+      if (emit.isDone) return;
+
+      // Conservamos la sesión ante un error inesperado.
+      emit(
+        AuthAuthenticated(previousState.user, message: AuthMessages.unknown),
+      );
     }
   }
 
