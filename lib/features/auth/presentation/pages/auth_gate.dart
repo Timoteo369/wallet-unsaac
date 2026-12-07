@@ -44,11 +44,42 @@ class AuthGate extends StatelessWidget {
 
       listener: (context, state) {
         final message = _message(state);
+
+        // No mostrar notificaciones si no existe un mensaje.
         if (message == null || message.isEmpty) return;
 
+        // Distinguir una interrupción inesperada
+        // de un cierre de sesión voluntario.
+        final sessionExpired =
+            state is AuthUnauthenticated && state.sessionEndedUnexpectedly;
+
         final messenger = ScaffoldMessenger.maybeOf(context);
-        messenger?.hideCurrentSnackBar();
-        messenger?.showSnackBar(SnackBar(content: Text(message)));
+
+        if (messenger == null) return;
+
+        // Evitar la acumulación de notificaciones.
+        messenger.hideCurrentSnackBar();
+
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(message),
+
+            // Mostrar esta acción únicamente cuando
+            // la sesión termina inesperadamente.
+            action: sessionExpired
+                ? SnackBarAction(
+                    label: 'Volver a iniciar sesión',
+                    onPressed: () {
+                      messenger.hideCurrentSnackBar();
+
+                      // Volver a la pantalla principal,
+                      // donde AuthGate muestra el login.
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    },
+                  )
+                : null,
+          ),
+        );
       },
 
       // No desmonta el formulario durante una operación.
