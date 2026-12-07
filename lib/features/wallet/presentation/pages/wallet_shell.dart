@@ -26,6 +26,12 @@ class WalletShell extends StatelessWidget {
           selectedIcon: Icon(Icons.person_rounded),
           label: 'Perfil',
         ),
+        NavigationDestination(
+          key: Key('shell_settings'),
+          icon: Icon(Icons.settings_outlined),
+          selectedIcon: Icon(Icons.settings_rounded),
+          label: 'Ajustes',
+        ),
       ],
     ),
   );

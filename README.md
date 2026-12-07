@@ -1171,6 +1171,8 @@ estado. Se mantiene `material_ui`.
 | `/login` y `/register` | Sin sesión | Acceso, recuperación y registro. |
 | `/home` | Con sesión | Billetera y movimientos. |
 | `/profile` | Con sesión | Identidad, edición y cierre de sesión. |
+| `/settings` | Con sesión | Tercera pestaña con ajustes. |
+| `/settings/:section` | Con sesión | Apariencia o Privacidad; parámetro inválido con salida segura. |
 | `/movement/:id` | Con sesión | Detalle por ID del resumen completo. |
 | Ruta desconocida | Todos | Error comprensible y salida segura. |
 
@@ -1240,3 +1242,21 @@ Perfil y verifica el mensaje, la acción, la ausencia de datos privados y el
 reingreso. Las pruebas del BLoC cubren además la distinción con cierre
 voluntario y la respuesta tardía de una edición de perfil. Esta simulación
 no fuerza la expiración real de un token de Firebase.
+
+### Reto 3 de S4: Ajustes con parámetro
+
+`StatefulShellRoute.indexedStack` incorpora Ajustes como tercera rama, junto
+a Billetera y Perfil. `/settings` muestra las secciones Apariencia y
+Privacidad; `/settings/:section` acepta `appearance` y `privacy`. La ruta
+de sección se abre con `pushNamed` y vuelve con `pop` cuando hay pila. Una
+entrada directa también puede volver a Ajustes. Un valor de sección no
+reconocido muestra un estado de error comprensible y un botón de retorno.
+Ambas rutas requieren sesión; el guardián conserva una URL directa durante
+el login.
+
+Apariencia reutiliza `ThemeCubit` para seleccionar el modo claro, oscuro o
+del sistema. Privacidad reutiliza `PrivacyCubit`, de modo que ocultar importes
+en Ajustes también los oculta en Billetera. Los cubits viven por encima del
+router y el shell mantiene las tres ramas. `test/settings_navigation_test.dart`
+verifica las pestañas, el parámetro, el retorno, la persistencia del estado,
+el acceso protegido y el parámetro inválido.

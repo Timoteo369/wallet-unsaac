@@ -13,6 +13,8 @@ import 'package:wallet_unsaac/features/auth/presentation/pages/session_splash_pa
 import 'package:wallet_unsaac/features/wallet/presentation/pages/movement_detail_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/profile_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/route_error_page.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/pages/settings_page.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/pages/settings_section_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_shell.dart';
 
@@ -91,6 +93,24 @@ class AppRouter {
                 ),
               ],
             ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/settings',
+                  name: 'settings',
+                  builder: (context, state) => const SettingsPage(),
+                  routes: [
+                    GoRoute(
+                      path: ':section',
+                      name: 'settings-section',
+                      builder: (context, state) => SettingsSectionPage(
+                        sectionId: state.pathParameters['section'] ?? '',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ],
         ),
         GoRoute(
@@ -135,11 +155,15 @@ class AppRouter {
       path == '/register' ||
       path == '/home' ||
       path == '/profile' ||
+      path == '/settings' ||
+      RegExp(r'^/settings/[^/]+$').hasMatch(path) ||
       RegExp(r'^/movement/[^/]+$').hasMatch(path);
 
   static bool _protectedPath(String path) =>
       path == '/home' ||
       path == '/profile' ||
+      path == '/settings' ||
+      RegExp(r'^/settings/[^/]+$').hasMatch(path) ||
       RegExp(r'^/movement/[^/]+$').hasMatch(path);
 
   String? _redirect(BuildContext context, GoRouterState route) {
