@@ -1200,5 +1200,26 @@ adicional verifica el guardián en modo local. Las pruebas anteriores de
 billetera inyectan un usuario simulado y conservan sus verificaciones.
 
 La fase principal de navegación aprobó 159 pruebas automatizadas y análisis
-estático sin problemas. La validación manual Android de esta fase queda
-pendiente.
+estático sin problemas. La validación manual de Billetera, Perfil, detalle y
+salida se documenta en los registros privados de evidencia, fuera de Git.
+
+### Reto 1 de S4: enlace profundo al movimiento
+
+Android registra el esquema `wallet` y el host `wallet` para abrir
+`wallet://wallet/movement/tx-001` en `MainActivity`. Flutter entrega la URL a
+GoRouter, que coincide con `/movement/:id`. El guardián exige sesión antes de
+mostrar el detalle y conserva el destino para retomarlo tras el login.
+Funciona tanto al iniciar la app como al recibir un enlace con la app abierta.
+El ID debe existir en el resumen; uno desconocido muestra el estado vacío del
+detalle. No se incluyen credenciales ni datos personales en la URL.
+
+Prueba manual en Android con el APK instalado:
+
+```bash
+adb shell am start -W -a android.intent.action.VIEW \
+  -c android.intent.category.BROWSABLE \
+  -d 'wallet://wallet/movement/tx-001' \
+  -p pe.edu.unsaac.wallet_unsaac
+```
+
+`test/deep_link_test.dart` cubre arranque y enlace externo, con y sin sesión.
