@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+
+import 'helpers/authenticated_auth_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
 /// Busca un elemento desplazando el ListView principal.
@@ -48,7 +50,10 @@ void main() {
       // =====================================================
 
       await tester.pumpWidget(
-        const WalletApp(firebaseStatus: FirebaseStatus.notConfigured()),
+        WalletApp(
+          firebaseStatus: const FirebaseStatus.notConfigured(),
+          authRepository: authenticatedAuthRepository(),
+        ),
       );
 
       // Esperar la carga inicial.

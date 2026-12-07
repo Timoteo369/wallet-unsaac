@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+
+import 'helpers/authenticated_auth_repository.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
 
@@ -19,8 +21,9 @@ void main() {
     ) async {
       // 1. Construir Wallet UNSAAC en modo claro.
       await tester.pumpWidget(
-        const WalletApp(
-          firebaseStatus: FirebaseStatus.notConfigured(),
+        WalletApp(
+          firebaseStatus: const FirebaseStatus.notConfigured(),
+          authRepository: authenticatedAuthRepository(),
           initialThemeMode: ThemeMode.light,
         ),
       );
@@ -111,8 +114,9 @@ void main() {
     ) async {
       // 1. Construir la aplicación en modo claro.
       await tester.pumpWidget(
-        const WalletApp(
-          firebaseStatus: FirebaseStatus.notConfigured(),
+        WalletApp(
+          firebaseStatus: const FirebaseStatus.notConfigured(),
+          authRepository: authenticatedAuthRepository(),
           initialThemeMode: ThemeMode.light,
         ),
       );

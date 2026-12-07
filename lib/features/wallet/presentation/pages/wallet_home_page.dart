@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/theme/seed_color_picker.dart';
@@ -788,8 +789,13 @@ class _MovementsView extends StatelessWidget {
                     BlocBuilder<PrivacyCubit, PrivacyState>(
                       builder: (context, privacyState) {
                         return MovementTile(
+                          key: Key('movement_tile_${movement.id}'),
                           movement: movement,
                           hideAmount: privacyState.isHidden,
+                          onTap: () => context.pushNamed(
+                            'movement-detail',
+                            pathParameters: {'id': movement.id},
+                          ),
 
                           // Abrir el formulario de edición.
                           onEdit: () {

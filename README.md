@@ -1155,3 +1155,50 @@ en Android queda pendiente.
 Si una sesión se interrumpe mientras se actualiza el nombre del perfil,
 una respuesta tardía, exitosa o fallida, no restaura el estado autenticado.
 Dos pruebas de concurrencia cubren ambos resultados.
+
+## Sesión 04: navegación protegida con GoRouter
+
+La aplicación usa `MaterialApp.router` con `go_router: ^18.1.3` (versión
+resuelta en `pubspec.lock`: 18.1.5). `AppRouter` se crea una vez junto a
+`AuthBloc`, escucha sus cambios con `GoRouterRefreshStream` y libera ambos
+recursos al cerrar `WalletApp`. Los repositorios y BLoC permanecen por encima
+del router. El tema, la privacidad, el saldo y los movimientos conservan su
+estado. Se mantiene `material_ui`.
+
+| Ruta | Acceso | Contenido |
+|---|---|---|
+| `/splash` | Inicial | Espera la restauración de sesión. |
+| `/login` y `/register` | Sin sesión | Acceso, recuperación y registro. |
+| `/home` | Con sesión | Billetera y movimientos. |
+| `/profile` | Con sesión | Identidad, edición y cierre de sesión. |
+| `/movement/:id` | Con sesión | Detalle por ID del resumen completo. |
+| Ruta desconocida | Todos | Error comprensible y salida segura. |
+
+El guardián lleva las rutas privadas a `/login` cuando no existe sesión y las
+rutas de acceso a `/home` cuando ya existe. Durante una operación mantiene la
+vista actual; en el arranque muestra `/splash`. Una URL privada abierta sin
+sesión se recupera tras iniciar sesión. Las rutas desconocidas muestran una
+pantalla de error sin exponer excepciones internas. La navegación usa
+`pushNamed` para registro y detalle, `pop` para volver cuando existe pila,
+`go` para destinos de reemplazo y `goBranch` para cambiar entre Billetera y
+Perfil. El shell usa `StatefulShellRoute.indexedStack` para conservar el scroll
+y la selección de las pestañas.
+
+Los mensajes de autenticación se muestran mediante un listener fuera del
+guardián. La recuperación mantiene su confirmación genérica, la edición de
+perfil actualiza saludo e inicial y la pérdida inesperada de sesión redirige
+al acceso con la acción «Volver a iniciar sesión». Firebase gestiona los
+tokens; la aplicación no los guarda manualmente. En modo local se puede crear
+una cuenta temporal y probar el mismo guardián, sin Firebase.
+
+`test/navigation_test.dart` contiene las cinco comprobaciones de la guía:
+redirecciones de `/home` y `/login`, cierre desde `/profile`, detalle de
+`tx-001` y ruta desconocida. `test/navigation_matrix_test.dart` cubre rutas
+inválidas sin sesión, retorno a un detalle tras login, pestañas con scroll,
+privacidad del detalle, ID inexistente e interrupción de sesión. Una prueba
+adicional verifica el guardián en modo local. Las pruebas anteriores de
+billetera inyectan un usuario simulado y conservan sus verificaciones.
+
+La fase principal de navegación aprobó 159 pruebas automatizadas y análisis
+estático sin problemas. La validación manual Android de esta fase queda
+pendiente.

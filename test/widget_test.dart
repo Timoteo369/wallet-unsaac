@@ -3,12 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 
+import 'helpers/authenticated_auth_repository.dart';
+
 void main() {
   testWidgets('la pantalla principal muestra el saldo de demostración', (
     tester,
   ) async {
     await tester.pumpWidget(
-      const WalletApp(firebaseStatus: FirebaseStatus.notConfigured()),
+      WalletApp(
+        firebaseStatus: const FirebaseStatus.notConfigured(),
+        authRepository: authenticatedAuthRepository(),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -30,7 +35,10 @@ void main() {
   ) async {
     // 1. Construir Wallet UNSAAC.
     await tester.pumpWidget(
-      const WalletApp(firebaseStatus: FirebaseStatus.notConfigured()),
+      WalletApp(
+        firebaseStatus: const FirebaseStatus.notConfigured(),
+        authRepository: authenticatedAuthRepository(),
+      ),
     );
 
     await tester.pumpAndSettle();

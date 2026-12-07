@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 
+import 'helpers/authenticated_auth_repository.dart';
+
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -108,6 +110,7 @@ void main() {
         await tester.pumpWidget(
           WalletApp(
             firebaseStatus: const FirebaseStatus.notConfigured(),
+            authRepository: authenticatedAuthRepository(),
             repository: repository,
           ),
         );

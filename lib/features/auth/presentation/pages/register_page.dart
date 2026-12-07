@@ -13,7 +13,10 @@ import '../widgets/auth_scaffold.dart';
 /// Valida el formulario y delega la creación de la cuenta
 /// al AuthBloc. No accede directamente a Firebase.
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key});
+  const RegisterPage({super.key, this.onBack});
+
+  /// Regresa al acceso usando el router de la aplicación.
+  final VoidCallback? onBack;
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -63,132 +66,123 @@ class _RegisterPageState extends State<RegisterPage> {
 
   /// Regresa a la pantalla de inicio de sesión.
   void _goBack() {
-    Navigator.of(context).maybePop();
+    if (widget.onBack case final callback?) {
+      callback();
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthBloc, AuthState>(
-      // Cierra el formulario cuando el registro tiene éxito.
-      listenWhen: (previous, current) =>
-          current is AuthAuthenticated && previous is! AuthAuthenticated,
-      listener: (context, state) {
-        final navigator = Navigator.of(context);
+    return AuthScaffold(
+      title: 'Crea tu cuenta',
+      subtitle: 'Registra un correo y una contraseña para empezar.',
 
-        if (navigator.canPop()) {
-          navigator.pop();
-        }
-      },
+      // Enlace para regresar al formulario de acceso.
+      footer: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          const Text('¿Ya tienes cuenta?'),
+          TextButton(onPressed: _goBack, child: const Text('Iniciar sesión')),
+        ],
+      ),
 
-      child: AuthScaffold(
-        title: 'Crea tu cuenta',
-        subtitle: 'Registra un correo y una contraseña para empezar.',
-
-        // Enlace para regresar al formulario de acceso.
-        footer: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 4,
-          runSpacing: 4,
+      // Formulario de registro.
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('¿Ya tienes cuenta?'),
-            TextButton(onPressed: _goBack, child: const Text('Iniciar sesión')),
-          ],
-        ),
+            // Correo electrónico.
+            AuthFormField(
+              key: const Key('register_email'),
+              controller: _email,
+              label: 'Correo electrónico',
+              icon: Icons.mail_outline_rounded,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              validator: AuthValidators.email,
+            ),
 
-        // Formulario de registro.
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Correo electrónico.
-              AuthFormField(
-                key: const Key('register_email'),
-                controller: _email,
-                label: 'Correo electrónico',
-                icon: Icons.mail_outline_rounded,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.email],
-                validator: AuthValidators.email,
-              ),
+            const SizedBox(height: 16),
 
-              const SizedBox(height: 16),
-
-              // Contraseña.
-              AuthFormField(
-                key: const Key('register_password'),
-                controller: _password,
-                label: 'Contraseña',
-                icon: Icons.lock_outline_rounded,
-                obscureText: _obscurePassword,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: AuthValidators.password,
-                suffixIcon: IconButton(
-                  tooltip: _obscurePassword
-                      ? 'Mostrar contraseña'
-                      : 'Ocultar contraseña',
-                  onPressed: () {
-                    setState(() {
-                      _obscurePassword = !_obscurePassword;
-                    });
-                  },
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
+            // Contraseña.
+            AuthFormField(
+              key: const Key('register_password'),
+              controller: _password,
+              label: 'Contraseña',
+              icon: Icons.lock_outline_rounded,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.newPassword],
+              validator: AuthValidators.password,
+              suffixIcon: IconButton(
+                tooltip: _obscurePassword
+                    ? 'Mostrar contraseña'
+                    : 'Ocultar contraseña',
+                onPressed: () {
+                  setState(() {
+                    _obscurePassword = !_obscurePassword;
+                  });
+                },
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
                 ),
               ),
+            ),
 
-              const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-              // Confirmación de contraseña.
-              AuthFormField(
-                key: const Key('register_confirm'),
-                controller: _confirmation,
-                label: 'Confirma la contraseña',
-                icon: Icons.lock_reset_rounded,
-                obscureText: _obscurePassword,
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: (value) =>
-                    AuthValidators.confirmPassword(value, _password.text),
-                onFieldSubmitted: (_) => _submit(),
-              ),
+            // Confirmación de contraseña.
+            AuthFormField(
+              key: const Key('register_confirm'),
+              controller: _confirmation,
+              label: 'Confirma la contraseña',
+              icon: Icons.lock_reset_rounded,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.newPassword],
+              validator: (value) =>
+                  AuthValidators.confirmPassword(value, _password.text),
+              onFieldSubmitted: (_) => _submit(),
+            ),
 
-              const SizedBox(height: 24),
+            const SizedBox(height: 24),
 
-              // Botón de registro con indicador de carga.
-              BlocBuilder<AuthBloc, AuthState>(
-                buildWhen: (previous, current) =>
-                    (previous is AuthLoading) != (current is AuthLoading),
-                builder: (context, state) {
-                  final isLoading = state is AuthLoading;
+            // Botón de registro con indicador de carga.
+            BlocBuilder<AuthBloc, AuthState>(
+              buildWhen: (previous, current) =>
+                  (previous is AuthLoading) != (current is AuthLoading),
+              builder: (context, state) {
+                final isLoading = state is AuthLoading;
 
-                  return FilledButton(
-                    key: const Key('register_submit'),
-                    onPressed: isLoading ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                return FilledButton(
+                  key: const Key('register_submit'),
+                  onPressed: isLoading ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Crear cuenta'),
-                  );
-                },
-              ),
-            ],
-          ),
+                  ),
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Crear cuenta'),
+                );
+              },
+            ),
+          ],
         ),
       ),
     );

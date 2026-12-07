@@ -13,6 +13,7 @@ class MovementTile extends StatelessWidget {
     this.hideAmount = false,
     this.onDelete,
     this.onEdit,
+    this.onTap,
   });
 
   /// Movimiento financiero original.
@@ -27,6 +28,9 @@ class MovementTile extends StatelessWidget {
 
   /// Acción ejecutada al solicitar la edición del movimiento.
   final VoidCallback? onEdit;
+
+  /// Abre el detalle del movimiento cuando existe una ruta.
+  final VoidCallback? onTap;
 
   /// Máscara utilizada cuando se activa la privacidad.
   static const String hiddenAmount = 'S/ ••••••';
@@ -52,6 +56,7 @@ class MovementTile extends StatelessWidget {
 
     return Card(
       child: ListTile(
+        onTap: onTap,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
 
         // Icono del tipo de movimiento.
