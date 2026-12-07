@@ -20,9 +20,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
     on<AuthLogoutRequested>(_onLogout);
+
+    // Reto 1: recuperación de contraseña.
+    on<AuthPasswordResetRequested>(_onPasswordReset);
   }
 
   final AuthRepository _repository;
+
+  /// Mensaje genérico de recuperación.
+  ///
+  /// No permite determinar si una dirección está
+  /// registrada en Firebase Authentication.
+  static const String passwordResetConfirmation =
+      'Si el correo está asociado a una cuenta, recibirás '
+      'instrucciones para restablecer tu contraseña.';
 
   /// Inicia la observación de la sesión actual.
   ///
@@ -129,6 +140,54 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       _restoreAfterLogoutFailure(emit, previous, error.message);
     } on Exception {
       _restoreAfterLogoutFailure(emit, previous, AuthMessages.unknown);
+    }
+  }
+
+  /// Reto 1: solicita la recuperación de contraseña.
+  ///
+  /// La petición se delega al repositorio para que el BLoC
+  /// no dependa directamente de Firebase Authentication.
+  Future<void> _onPasswordReset(
+    AuthPasswordResetRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    // Evita procesar solicitudes mientras otra operación
+    // está en curso o cuando ya existe una sesión activa.
+    if (state is AuthLoading || state is AuthAuthenticated) {
+      return;
+    }
+
+    // Notifica a la interfaz que comenzó la operación.
+    emit(const AuthLoading());
+
+    try {
+      // Solicita el correo mediante la abstracción del dominio.
+      await _repository.sendPasswordResetEmail(email: event.email.trim());
+
+      if (emit.isDone) return;
+
+      // La confirmación no revela si existe la cuenta.
+      emit(const AuthUnauthenticated(message: passwordResetConfirmation));
+    } on AuthException catch (error) {
+      if (emit.isDone) return;
+
+      // Firebase puede informar que el usuario no existe.
+      // Nunca mostramos ese dato en una recuperación.
+      if (error.reason == AuthFailureReason.invalidCredentials ||
+          error.reason == AuthFailureReason.userDisabled ||
+          error.reason == AuthFailureReason.emailAlreadyInUse) {
+        emit(const AuthUnauthenticated(message: passwordResetConfirmation));
+        return;
+      }
+
+      // Los problemas operativos, como falta de conexión,
+      // se comunican sin revelar información de la cuenta.
+      emit(AuthUnauthenticated(message: error.message));
+    } on Exception {
+      if (emit.isDone) return;
+
+      // Fallo inesperado, sin exponer detalles internos.
+      emit(const AuthUnauthenticated(message: AuthMessages.unknown));
     }
   }
 

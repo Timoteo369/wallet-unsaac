@@ -112,6 +112,22 @@ class InMemoryAuthRepository implements AuthRepository {
     return user;
   }
 
+  /// Simula una solicitud de recuperación de contraseña.
+  ///
+  /// No envía correos electrónicos reales.
+  /// Responde de la misma manera para cualquier cuenta,
+  /// evitando revelar si el correo está registrado.
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    await _simulateNetwork();
+
+    // No consultamos _users ni _passwords.
+    // Tampoco modificamos _currentUser.
+    //
+    // La validación del formato se realizará
+    // antes de enviar la solicitud desde la interfaz.
+  }
+
   /// Cierra la sesión activa.
   @override
   Future<void> signOut() async {

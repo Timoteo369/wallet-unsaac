@@ -57,6 +57,25 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
+  /// Solicita a Firebase el envío del correo de recuperación.
+  ///
+  /// No revela si el correo pertenece a una cuenta existente.
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on fb.FirebaseAuthException catch (error) {
+      // Algunas configuraciones de Firebase pueden devolver
+      // user-not-found. No exponemos ese dato al usuario.
+      if (error.code == 'user-not-found') {
+        return;
+      }
+
+      // Los demás errores se traducen al dominio.
+      throw FirebaseAuthErrorMapper.map(error);
+    }
+  }
+
   /// Ejecuta el acceso o registro y traduce los errores.
   Future<AuthUser> _authenticate(
     Future<fb.UserCredential> Function() action,

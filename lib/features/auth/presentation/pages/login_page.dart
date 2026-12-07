@@ -64,6 +64,32 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// Reto 1: abre el formulario de recuperación de contraseña.
+  ///
+  /// El formulario reutiliza AuthBloc para enviar la solicitud,
+  /// sin comunicarse directamente con Firebase.
+  void _showPasswordResetDialog() {
+    final authBloc = context.read<AuthBloc>();
+
+    // No permite iniciar otra solicitud durante una operación.
+    if (authBloc.state is AuthLoading) return;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return _PasswordResetDialog(
+          initialEmail: _email.text.trim(),
+
+          // El cuadro de diálogo entrega el correo validado.
+          // AuthBloc se encarga de procesar la solicitud.
+          onSubmit: (email) {
+            authBloc.add(AuthPasswordResetRequested(email: email));
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
@@ -139,7 +165,19 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 8),
+
+            // Reto 1: acceso a la recuperación de contraseña.
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const Key('login_forgot_password'),
+                onPressed: _showPasswordResetDialog,
+                child: const Text('¿Olvidaste tu contraseña?'),
+              ),
+            ),
+
+            const SizedBox(height: 16),
 
             // El botón reacciona al estado de AuthBloc.
             BlocBuilder<AuthBloc, AuthState>(
@@ -174,6 +212,101 @@ class _LoginPageState extends State<LoginPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Reto 1: formulario para solicitar la recuperación de contraseña.
+///
+/// Se mantiene separado del formulario de inicio de sesión
+/// para que cada uno tenga sus propias validaciones.
+class _PasswordResetDialog extends StatefulWidget {
+  const _PasswordResetDialog({
+    required this.initialEmail,
+    required this.onSubmit,
+  });
+
+  /// Correo escrito previamente en LoginPage.
+  final String initialEmail;
+
+  /// Notifica que el usuario solicitó la recuperación.
+  final ValueChanged<String> onSubmit;
+
+  @override
+  State<_PasswordResetDialog> createState() => _PasswordResetDialogState();
+}
+
+class _PasswordResetDialogState extends State<_PasswordResetDialog> {
+  final _formKey = GlobalKey<FormState>();
+
+  late final TextEditingController _email;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Reutilizamos el correo introducido en el inicio de sesión.
+    _email = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  /// Valida el correo y solicita la recuperación.
+  void _submit() {
+    // Evita solicitudes con un correo vacío o inválido.
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    final email = _email.text.trim();
+
+    // Cerramos el diálogo para que el mensaje de confirmación
+    // de AuthGate sea visible en la pantalla de inicio.
+    Navigator.of(context).pop();
+
+    // No accedemos directamente a Firebase.
+    widget.onSubmit(email);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Recuperar contraseña'),
+
+      content: Form(
+        key: _formKey,
+        child: AuthFormField(
+          key: const Key('password_reset_email'),
+          controller: _email,
+          label: 'Correo electrónico',
+          icon: Icons.mail_outline_rounded,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.email],
+
+          // Reutilizamos la validación del formulario de acceso.
+          validator: AuthValidators.email,
+          onFieldSubmitted: (_) => _submit(),
+        ),
+      ),
+
+      actions: [
+        TextButton(
+          key: const Key('password_reset_cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+
+        FilledButton(
+          key: const Key('password_reset_submit'),
+          onPressed: _submit,
+          child: const Text('Enviar enlace'),
+        ),
+      ],
     );
   }
 }

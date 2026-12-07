@@ -41,3 +41,18 @@ final class AuthRegisterRequested extends AuthEvent {
 final class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
+
+/// Solicita el envío de un correo para recuperar la contraseña.
+///
+/// La interfaz solo proporciona el correo electrónico.
+/// El AuthBloc se encargará de llamar al repositorio.
+final class AuthPasswordResetRequested extends AuthEvent {
+  const AuthPasswordResetRequested({required this.email});
+
+  /// Dirección a la que se solicitará enviar el enlace.
+  final String email;
+
+  /// Permite comparar eventos por su contenido.
+  @override
+  List<Object?> get props => [email];
+}

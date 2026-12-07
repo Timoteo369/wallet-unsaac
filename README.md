@@ -26,7 +26,7 @@ La Sesión 03 incorpora registro, inicio y cierre de sesión, persistencia de au
 | Pruebas de `MovementsBloc` | 9 aprobadas |
 | Compilación Android | APK de depuración generado correctamente después de la migración a Material UI |
 | Plataforma utilizada | Android, emulador Pixel 4 |
-| `flutter test` | 121 pruebas aprobadas |
+| `flutter test` | 127 pruebas aprobadas |
 | Pruebas de `AuthBloc` | 9 aprobadas |
 | Pruebas de validadores | 9 aprobadas |
 | Pruebas del mapper de errores | 12 aprobadas |
@@ -953,3 +953,65 @@ Los saldos y movimientos financieros permanecen en el repositorio de demostraci�
 Los retos de ampliación de la Sesión 03 incorporarán recuperación de contraseña, edición del nombre para mostrar y mensajes para cambios inesperados de sesión.
 
 La Sesión 04 abordará la navegación mediante GoRouter y la protección de rutas.
+
+## Reto 1 de la Sesión 03: Recuperación de contraseña
+
+**Rama:** `sesion-03-reto-1`
+
+### Objetivo
+
+Permitir que los usuarios soliciten un correo de recuperación de
+contraseña mediante Firebase Authentication, manteniendo la separación
+entre presentación, lógica de negocio y acceso a datos.
+
+### Implementación
+
+- **AuthRepository:** incorpora `sendPasswordResetEmail`.
+- **FirebaseAuthRepository:** solicita el correo a Firebase Authentication.
+- **InMemoryAuthRepository:** simula la operación sin enviar correos.
+- **AuthBloc:** gestiona el evento `AuthPasswordResetRequested`.
+- **LoginPage:** incorpora el enlace «¿Olvidaste tu contraseña?».
+- **Formulario:** valida el correo mediante `AuthValidators.email`.
+- **AuthGate:** muestra el mensaje de confirmación.
+
+### Seguridad
+
+La aplicación utiliza un mensaje genérico de confirmación para no
+revelar si un correo electrónico pertenece a una cuenta registrada.
+
+No se almacenan manualmente contraseñas ni códigos de recuperación.
+
+### Pruebas automatizadas
+
+Se incorporaron seis pruebas:
+
+1. Solicitud de recuperación exitosa.
+2. Manejo de errores de conexión.
+3. Protección frente a enumeración de cuentas.
+4. Apertura del formulario de recuperación.
+5. Validación de correos vacíos e inválidos.
+6. Envío de un correo válido y visualización de la confirmación.
+
+**Resultado:** 127 pruebas aprobadas en la suite completa,
+sin observaciones de análisis estático.
+
+### Validación manual con Firebase
+
+La aplicación se compiló e instaló en un emulador Android.
+Se verificó lo siguiente:
+
+- Visualización del enlace de recuperación en LoginPage.
+- Apertura del formulario correspondiente.
+- Solicitud de recuperación con una cuenta de prueba.
+- Visualización del mensaje genérico de confirmación.
+- Recepción del correo de recuperación enviado por Firebase.
+
+La recepción del correo fue satisfactoria. No se realizó una
+verificación del cambio efectivo de contraseña.
+
+### Evidencias
+
+Se conservaron capturas de la pantalla de inicio de sesión,
+el formulario de recuperación, el mensaje de confirmación
+y el correo recibido. Los datos personales y enlaces de
+recuperación deben ocultarse antes de incorporarlos al informe.

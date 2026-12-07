@@ -24,6 +24,12 @@ class FakeAuthRepository implements AuthRepository {
   Object? registerError;
   Object? signOutError;
 
+  /// Permite simular un fallo durante la recuperación.
+  Object? passwordResetError;
+
+  /// Registra el último correo solicitado en las pruebas.
+  String? lastPasswordResetEmail;
+
   final Stream<AuthUser?>? authStream;
 
   @override
@@ -74,6 +80,19 @@ class FakeAuthRepository implements AuthRepository {
 
     user = result;
     return result;
+  }
+
+  /// Simula el envío de recuperación de contraseña.
+  ///
+  /// Permite comprobar las llamadas del AuthBloc
+  /// sin utilizar Firebase real.
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    lastPasswordResetEmail = email;
+
+    if (passwordResetError != null) {
+      throw passwordResetError!;
+    }
   }
 
   @override
