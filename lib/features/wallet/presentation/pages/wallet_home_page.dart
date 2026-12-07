@@ -25,14 +25,57 @@ import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_edit
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
 
+import 'package:wallet_unsaac/features/auth/domain/auth_user.dart';
+
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart';
+import 'package:wallet_unsaac/features/auth/presentation/widgets/edit_display_name_dialog.dart';
+
 /// Pantalla principal de Wallet UNSAAC.
 ///
 /// Utiliza MovementsBloc para mostrar y actualizar los movimientos.
 /// La interfaz no accede directamente al repositorio.
 class WalletHomePage extends StatelessWidget {
-  const WalletHomePage({super.key, required this.firebaseStatus});
+  const WalletHomePage({super.key, required this.firebaseStatus, this.user});
 
   final FirebaseStatus firebaseStatus;
+
+  /// Usuario autenticado que se mostrará en la billetera.
+  ///
+  /// Es opcional para conservar la compatibilidad
+  /// con las pruebas y el modo local anteriores.
+  final AuthUser? user;
+
+  /// Reto 2: permite editar el nombre del usuario autenticado.
+  Future<void> _editProfile(BuildContext context) async {
+    final currentUser = user;
+
+    // El perfil solamente puede editarse con una sesión activa.
+    if (currentUser == null) return;
+
+    final authBloc = context.read<AuthBloc>();
+
+    if (authBloc.state is! AuthAuthenticated) return;
+
+    // Muestra el formulario con los datos actuales.
+    final updatedName = await showDialog<String>(
+      context: context,
+      builder: (_) => EditDisplayNameDialog(user: currentUser),
+    );
+
+    // Si el usuario cancela, no se modifica el perfil.
+    if (!context.mounted || updatedName == null || authBloc.isClosed) {
+      return;
+    }
+
+    // Evita solicitar una actualización innecesaria.
+    if (updatedName == currentUser.displayName?.trim()) {
+      return;
+    }
+
+    // La pantalla no llama directamente a Firebase.
+    // AuthBloc delegará la operación al repositorio.
+    authBloc.add(AuthDisplayNameUpdateRequested(name: updatedName));
+  }
 
   /// Solicita confirmación antes de cerrar la sesión.
   ///
@@ -157,13 +200,64 @@ class WalletHomePage extends StatelessWidget {
           PopupMenuButton<String>(
             key: const Key('wallet_account_menu'),
             tooltip: 'Opciones de cuenta',
-            icon: const Icon(Icons.account_circle_outlined),
+            // Muestra la inicial del usuario cuando hay sesión.
+            icon: user == null
+                ? const Icon(Icons.account_circle_outlined)
+                : CircleAvatar(
+                    key: const Key('wallet_account_avatar'),
+                    radius: 16,
+                    child: Text(user!.initial),
+                  ),
             onSelected: (value) {
-              if (value == 'logout') {
+              if (value == 'edit_profile') {
+                _editProfile(context);
+              } else if (value == 'logout') {
                 _confirmLogout(context);
               }
             },
             itemBuilder: (context) => [
+              // Reto 2: opción de edición del perfil.
+              if (user != null)
+                const PopupMenuItem<String>(
+                  key: Key('wallet_edit_profile_option'),
+                  value: 'edit_profile',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined),
+                      SizedBox(width: 12),
+                      Text('Editar perfil'),
+                    ],
+                  ),
+                ),
+              // Información del perfil autenticado.
+              if (user != null)
+                PopupMenuItem<String>(
+                  enabled: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Muestra el nombre personalizado si existe.
+                      // De lo contrario, utiliza un título genérico
+                      // para no repetir el correo electrónico.
+                      Text(
+                        user!.displayName?.trim().isNotEmpty == true
+                            ? user!.displayName!.trim()
+                            : 'Mi perfil',
+                        key: const Key('wallet_profile_name'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      Text(
+                        user!.email,
+                        key: const Key('wallet_profile_email'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
               const PopupMenuItem<String>(
                 key: Key('wallet_logout_option'),
                 value: 'logout',
@@ -247,6 +341,7 @@ class WalletHomePage extends StatelessWidget {
                         summary: summary,
                         isSaving: false,
                         firebaseStatus: firebaseStatus,
+                        user: user,
                       ),
 
               // Estado exitoso: mostrar el resumen financiero.
@@ -254,6 +349,7 @@ class WalletHomePage extends StatelessWidget {
                 summary: summary,
                 isSaving: isSaving,
                 firebaseStatus: firebaseStatus,
+                user: user,
               ),
             };
           },
@@ -272,6 +368,7 @@ class _MovementsView extends StatelessWidget {
     required this.summary,
     required this.isSaving,
     required this.firebaseStatus,
+    this.user,
   });
 
   /// Resumen financiero que permanece visible durante el guardado.
@@ -279,8 +376,10 @@ class _MovementsView extends StatelessWidget {
 
   /// Indica si se está registrando un movimiento.
   final bool isSaving;
-
   final FirebaseStatus firebaseStatus;
+
+  /// Usuario cuyo nombre aparecerá en el saludo.
+  final AuthUser? user;
 
   /// Actualiza el resumen utilizando MovementsBloc.
   ///
@@ -413,8 +512,13 @@ class _MovementsView extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           // Saludo principal.
+          // Si todavía no existe un nombre personalizado,
+          // conservamos el saludo original de la aplicación.
           Text(
-            'Hola, estudiante UNSAAC',
+            (user?.displayName?.trim().isNotEmpty ?? false)
+                ? 'Hola, ${user!.displayName!.trim()}'
+                : 'Hola, estudiante UNSAAC',
+            key: const Key('wallet_greeting'),
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),

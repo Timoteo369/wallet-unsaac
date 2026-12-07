@@ -26,7 +26,7 @@ La Sesión 03 incorpora registro, inicio y cierre de sesión, persistencia de au
 | Pruebas de `MovementsBloc` | 9 aprobadas |
 | Compilación Android | APK de depuración generado correctamente después de la migración a Material UI |
 | Plataforma utilizada | Android, emulador Pixel 4 |
-| `flutter test` | 121 pruebas aprobadas |
+| `flutter test` | 135 pruebas aprobadas |
 | Pruebas de `AuthBloc` | 9 aprobadas |
 | Pruebas de validadores | 9 aprobadas |
 | Pruebas del mapper de errores | 12 aprobadas |
@@ -953,3 +953,89 @@ Los saldos y movimientos financieros permanecen en el repositorio de demostraci�
 Los retos de ampliación de la Sesión 03 incorporarán recuperación de contraseña, edición del nombre para mostrar y mensajes para cambios inesperados de sesión.
 
 La Sesión 04 abordará la navegación mediante GoRouter y la protección de rutas.
+
+## Reto 2 de la Sesión 03: Edición del nombre para mostrar
+
+**Rama:** `sesion-03-reto-2`
+
+### Objetivo
+
+Permitir que un usuario autenticado modifique su nombre visible
+desde Wallet UNSAAC, manteniendo su identificador único (UID),
+correo electrónico y sesión de autenticación.
+
+### Implementación
+
+- **AuthRepository:** incorpora `updateDisplayName(String name)`.
+- **FirebaseAuthRepository:** actualiza el perfil del usuario
+  mediante Firebase Authentication y recupera sus datos.
+- **InMemoryAuthRepository:** simula la actualización y conserva
+  los cambios durante la vida del repositorio.
+- **AuthUser:** utiliza los atributos `uid`, `email` y `displayName`,
+  junto con los getters `initial` y `label`.
+- **AuthBloc:** gestiona `AuthDisplayNameUpdateRequested` y emite
+  un nuevo estado `AuthAuthenticated` con el perfil actualizado.
+- **EditDisplayNameDialog:** permite editar el nombre desde un
+  formulario independiente, con validación de campos vacíos.
+- **WalletHomePage:** incorpora la opción «Editar perfil»,
+  el saludo personalizado y la inicial del usuario en el avatar.
+
+### Validaciones y seguridad
+
+- No se admiten nombres vacíos o compuestos solo por espacios.
+- Los nombres se normalizan eliminando espacios externos.
+- La edición no modifica el UID ni el correo electrónico.
+- La operación requiere una sesión autenticada.
+- Si ocurre un error, se conserva el perfil anterior.
+- La interfaz no accede directamente a Firebase Authentication.
+- Cuando no existe un nombre personalizado, el menú muestra
+  «Mi perfil» para evitar repetir el correo electrónico.
+
+### Pruebas automatizadas
+
+Se incorporaron 14 pruebas nuevas:
+
+| Grupo | Cantidad |
+|---|---:|
+| Actualización del repositorio en memoria | 4 |
+| Actualización mediante AuthBloc | 4 |
+| Formulario de edición de perfil | 4 |
+| Integración entre WalletHomePage y AuthBloc | 2 |
+| **Total de pruebas nuevas** | **14** |
+
+Las verificaciones incluyen conservación del UID, normalización del
+nombre, rechazo de valores vacíos, manejo de errores, cancelación
+del formulario y actualización de la interfaz sin cerrar sesión.
+
+**Resultado de la rama:** 135 pruebas aprobadas y análisis estático
+sin observaciones.
+
+### Validación manual en Android
+
+La aplicación se compiló e instaló en un emulador Android.
+Se verificó lo siguiente:
+
+- Acceso al menú de cuenta desde Wallet UNSAAC.
+- Apertura del formulario «Editar perfil».
+- Actualización del nombre visible.
+- Actualización inmediata del saludo y la inicial del avatar.
+- Conservación de la sesión durante la operación.
+- Persistencia del nombre y de la sesión después de detener
+  y volver a abrir el proceso de la aplicación.
+
+La validación funcional se realizó con Firebase Authentication
+configurado en el proyecto Wallet UNSAAC.
+
+### Evidencias
+
+Se obtuvieron capturas del menú de cuenta, del formulario de edición,
+del nombre actualizado y de la aplicación después del reinicio.
+
+Antes de incorporarlas al informe académico, se deben ocultar
+las direcciones personales de correo electrónico.
+
+### Alcance
+
+Este reto modifica únicamente el perfil de autenticación.
+Los movimientos financieros continúan utilizando el repositorio
+de demostración de Wallet UNSAAC.

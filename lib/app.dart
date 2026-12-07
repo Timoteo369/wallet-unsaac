@@ -30,6 +30,8 @@ import 'package:wallet_unsaac/features/auth/presentation/pages/auth_gate.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/login_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dart';
 
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart';
+
 /// Widget principal de Wallet UNSAAC.
 ///
 /// Integra los repositorios, BLoC y Cubits de la billetera,
@@ -149,9 +151,18 @@ class WalletApp extends StatelessWidget {
                 // billetera para no romper las pruebas previas.
                 child: firebaseStatus.isReady || authRepository != null
                     ? AuthGate(
-                        // Pantalla para usuarios autenticados.
+                        // Construye la billetera con el usuario autenticado.
                         authenticatedBuilder: (context) {
-                          return WalletHomePage(firebaseStatus: firebaseStatus);
+                          final authState = context.read<AuthBloc>().state;
+
+                          return WalletHomePage(
+                            firebaseStatus: firebaseStatus,
+
+                            // Solo entregamos datos cuando hay una sesión válida.
+                            user: authState is AuthAuthenticated
+                                ? authState.user
+                                : null,
+                          );
                         },
 
                         // Pantalla para usuarios sin sesión.

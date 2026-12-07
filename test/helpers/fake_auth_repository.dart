@@ -1,3 +1,4 @@
+import 'package:wallet_unsaac/features/auth/domain/auth_failure.dart';
 import 'package:wallet_unsaac/features/auth/domain/auth_repository.dart';
 import 'package:wallet_unsaac/features/auth/domain/auth_user.dart';
 
@@ -13,6 +14,7 @@ class FakeAuthRepository implements AuthRepository {
     this.signInError,
     this.registerError,
     this.signOutError,
+    this.updateDisplayNameError,
     this.authStream,
   });
 
@@ -23,6 +25,9 @@ class FakeAuthRepository implements AuthRepository {
   Object? signInError;
   Object? registerError;
   Object? signOutError;
+
+  /// Permite simular errores al actualizar el perfil.
+  Object? updateDisplayNameError;
 
   final Stream<AuthUser?>? authStream;
 
@@ -74,6 +79,50 @@ class FakeAuthRepository implements AuthRepository {
 
     user = result;
     return result;
+  }
+
+  /// Simula la actualización del nombre del usuario.
+  ///
+  /// Permite probar el BLoC sin conectarse a Firebase.
+  @override
+  Future<AuthUser> updateDisplayName(String name) async {
+    // Permite simular un fallo definido por la prueba.
+    if (updateDisplayNameError != null) {
+      throw updateDisplayNameError!;
+    }
+
+    // Elimina espacios innecesarios.
+    final normalizedName = name.trim();
+
+    // No se admiten nombres vacíos.
+    if (normalizedName.isEmpty) {
+      throw const AuthException(
+        AuthFailureReason.unknown,
+        'El nombre no puede estar vacío.',
+      );
+    }
+
+    // Comprueba que exista una sesión activa.
+    final previousUser = user;
+
+    if (previousUser == null) {
+      throw const AuthException(
+        AuthFailureReason.invalidCredentials,
+        'Debes iniciar sesión para modificar tu perfil.',
+      );
+    }
+
+    // Crea una entidad nueva conservando la identidad.
+    final updatedUser = AuthUser(
+      uid: previousUser.uid,
+      email: previousUser.email,
+      displayName: normalizedName,
+    );
+
+    // Actualiza el usuario almacenado en el repositorio falso.
+    user = updatedUser;
+
+    return updatedUser;
   }
 
   @override
