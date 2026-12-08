@@ -21,7 +21,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
-import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_edit_dialog.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form_sheet.dart';
 
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
@@ -280,7 +280,7 @@ class WalletHomePage extends StatelessWidget {
       // Escuchar los estados del BLoC de movimientos.
 
       // Escuchar los errores y actualizar la interfaz por separado.
-      body: BlocListener<MovementsBloc, MovementsState>(
+      body: BlocConsumer<MovementsBloc, MovementsState>(
         // Escuchar únicamente errores nuevos.
         // Evita presentar repetidamente el mismo mensaje.
         listenWhen: (previous, current) =>
@@ -316,45 +316,43 @@ class WalletHomePage extends StatelessWidget {
         },
 
         // BlocBuilder se encarga exclusivamente de construir la vista.
-        child: BlocBuilder<MovementsBloc, MovementsState>(
-          builder: (context, state) {
-            return switch (state) {
-              // Estado inicial o de carga.
-              MovementsInitial() || MovementsLoading() => const Center(
-                child: CircularProgressIndicator(),
-              ),
+        builder: (context, state) {
+          return switch (state) {
+            // Estado inicial o de carga.
+            MovementsInitial() || MovementsLoading() => const Center(
+              child: CircularProgressIndicator(),
+            ),
 
-              // Cuando falla la carga inicial, no hay resumen
-              // disponible y se conserva la pantalla de error.
-              //
-              // Si ya existía un resumen, se mantiene el historial.
-              MovementsFailure(:final message, :final summary) =>
-                summary == null
-                    ? _ErrorView(
-                        message: message,
-                        onRetry: () {
-                          context.read<MovementsBloc>().add(
-                            const MovementsStarted(),
-                          );
-                        },
-                      )
-                    : _MovementsView(
-                        summary: summary,
-                        isSaving: false,
-                        firebaseStatus: firebaseStatus,
-                        user: user,
-                      ),
+            // Cuando falla la carga inicial, no hay resumen
+            // disponible y se conserva la pantalla de error.
+            //
+            // Si ya existía un resumen, se mantiene el historial.
+            MovementsFailure(:final message, :final summary) =>
+              summary == null
+                  ? _ErrorView(
+                      message: message,
+                      onRetry: () {
+                        context.read<MovementsBloc>().add(
+                          const MovementsStarted(),
+                        );
+                      },
+                    )
+                  : _MovementsView(
+                      summary: summary,
+                      isSaving: false,
+                      firebaseStatus: firebaseStatus,
+                      user: user,
+                    ),
 
-              // Estado exitoso: mostrar el resumen financiero.
-              MovementsReady(:final summary, :final isSaving) => _MovementsView(
-                summary: summary,
-                isSaving: isSaving,
-                firebaseStatus: firebaseStatus,
-                user: user,
-              ),
-            };
-          },
-        ),
+            // Estado exitoso: mostrar el resumen financiero.
+            MovementsReady(:final summary, :final isSaving) => _MovementsView(
+              summary: summary,
+              isSaving: isSaving,
+              firebaseStatus: firebaseStatus,
+              user: user,
+            ),
+          };
+        },
       ),
     );
   }
@@ -406,11 +404,10 @@ class _MovementsView extends StatelessWidget {
     final bloc = context.read<MovementsBloc>();
 
     // Mostrar el formulario con los datos actuales.
-    final updatedMovement = await showDialog<Movement>(
+    final updatedMovement = await showModalBottomSheet<Movement>(
       context: context,
-      builder: (dialogContext) {
-        return MovementEditDialog(movement: movement);
-      },
+      isScrollControlled: true,
+      builder: (_) => MovementFormSheet(movement: movement),
     );
 
     // No modificar nada si el usuario cancela,
@@ -428,26 +425,43 @@ class _MovementsView extends StatelessWidget {
   /// Registra un movimiento financiero de demostración.
   ///
   /// El importe y los datos se determinan según su tipo.
-  void _addDemoMovement(BuildContext context, MovementType type) {
-    final now = DateTime.now();
-    final isIncome = type == MovementType.income;
-
-    final movement = Movement(
-      // Identificador único para cada movimiento.
-      id: 'demo_${now.microsecondsSinceEpoch}',
-
-      // Información del movimiento.
-      title: isIncome ? 'Ingreso de demostración' : 'Egreso de demostración',
-
-      category: isIncome ? 'Ingreso extra' : 'Alimentación',
-
-      amount: isIncome ? 150.00 : 25.50,
-      type: type,
-      date: now,
+  Future<void> _addDemoMovement(BuildContext context, MovementType type) async {
+    final bloc = context.read<MovementsBloc>();
+    final movement = await showModalBottomSheet<Movement>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => MovementFormSheet(initialType: type),
     );
+    if (context.mounted && movement != null && !bloc.isClosed) {
+      bloc.add(MovementAdded(movement));
+    }
+  }
 
-    // Enviar el evento al BLoC.
-    context.read<MovementsBloc>().add(MovementAdded(movement));
+  Future<void> _confirmDelete(BuildContext context, Movement movement) async {
+    final bloc = context.read<MovementsBloc>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar movimiento'),
+        content: Text(
+          '¿Enviar «${movement.title}» a la papelera? Podrás restaurarlo después.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('delete_confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && !bloc.isClosed) {
+      bloc.add(MovementRemoved(movement.id));
+    }
   }
 
   /// Solicita confirmación antes de eliminar todo el historial.
@@ -535,16 +549,21 @@ class _MovementsView extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Tarjeta del saldo con control de privacidad.
-          BlocBuilder<PrivacyCubit, PrivacyState>(
-            builder: (context, privacyState) {
-              return BalanceCard(
-                summary: summary,
-                hideBalance: privacyState.isHidden,
-                onToggleVisibility: () {
-                  context.read<PrivacyCubit>().toggle();
-                },
-              );
+          BlocSelector<MovementsBloc, MovementsState, WalletSummary?>(
+            selector: (state) => switch (state) {
+              MovementsReady(:final summary) => summary,
+              MovementsFailure(:final summary) => summary,
+              _ => null,
             },
+            builder: (context, selectedSummary) =>
+                BlocBuilder<PrivacyCubit, PrivacyState>(
+                  builder: (context, privacyState) => BalanceCard(
+                    summary: selectedSummary ?? summary,
+                    hideBalance: privacyState.isHidden,
+                    onToggleVisibility: () =>
+                        context.read<PrivacyCubit>().toggle(),
+                  ),
+                ),
           ),
 
           const SizedBox(height: 20),
@@ -762,7 +781,10 @@ class _MovementsView extends StatelessWidget {
 
               // Caso 1: el historial completo está vacío.
               if (selection.summary.isEmpty) {
-                return const _EmptyMovements();
+                return _EmptyMovements(
+                  onCreate: () =>
+                      _addDemoMovement(context, MovementType.expense),
+                );
               }
 
               // Caso 2: existen movimientos, pero ninguno
@@ -781,40 +803,44 @@ class _MovementsView extends StatelessWidget {
               }
 
               // Caso 3: mostrar los movimientos filtrados.
-              return Column(
-                children: [
-                  for (final movement in visibleMovements) ...[
-                    // Reto 1: mantener la edición.
-                    // Sesión 1: mantener la privacidad.
-                    BlocBuilder<PrivacyCubit, PrivacyState>(
-                      builder: (context, privacyState) {
-                        return MovementTile(
-                          key: Key('movement_tile_${movement.id}'),
-                          movement: movement,
-                          hideAmount: privacyState.isHidden,
-                          onTap: () => context.pushNamed(
-                            'movement-detail',
-                            pathParameters: {'id': movement.id},
-                          ),
+              return ListView.builder(
+                key: const Key('movements_list'),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: visibleMovements.length,
+                itemBuilder: (context, index) {
+                  final movement = visibleMovements[index];
+                  return Padding(
+                    key: ValueKey(movement.id),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child:
+                        // Reto 1: mantener la edición.
+                        // Sesión 1: mantener la privacidad.
+                        BlocBuilder<PrivacyCubit, PrivacyState>(
+                          builder: (context, privacyState) {
+                            return MovementTile(
+                              key: Key('movement_tile_${movement.id}'),
+                              movement: movement,
+                              hideAmount: privacyState.isHidden,
+                              onTap: () => context.pushNamed(
+                                'movement-detail',
+                                pathParameters: {'id': movement.id},
+                              ),
 
-                          // Abrir el formulario de edición.
-                          onEdit: () {
-                            _editMovement(context, movement);
-                          },
+                              // Abrir el formulario de edición.
+                              onEdit: () {
+                                _editMovement(context, movement);
+                              },
 
-                          // Solicitar eliminación mediante el BLoC.
-                          onDelete: () {
-                            context.read<MovementsBloc>().add(
-                              MovementRemoved(movement.id),
+                              // Solicitar eliminación mediante el BLoC.
+                              onDelete: () {
+                                _confirmDelete(context, movement);
+                              },
                             );
                           },
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 10),
-                  ],
-                ],
+                        ),
+                  );
+                },
               );
             },
           ),
@@ -892,7 +918,9 @@ class _ErrorView extends StatelessWidget {
 
 /// Vista que aparece cuando no existen movimientos.
 class _EmptyMovements extends StatelessWidget {
-  const _EmptyMovements();
+  const _EmptyMovements({required this.onCreate});
+
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -910,6 +938,13 @@ class _EmptyMovements extends StatelessWidget {
             const SizedBox(height: 12),
 
             const Text('Todavía no registraste movimientos.'),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              key: const Key('empty_add_movement'),
+              onPressed: onCreate,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Nueva transacción'),
+            ),
           ],
         ),
       ),

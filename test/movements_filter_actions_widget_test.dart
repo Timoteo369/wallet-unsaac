@@ -176,17 +176,18 @@ void main() {
       // =================================================
 
       await tester.enterText(
-        find.byKey(const Key('edit_movement_title_field')),
+        find.byKey(const Key('movement_title')),
         'Sueldo editado',
       );
 
       await tester.enterText(
-        find.byKey(const Key('edit_movement_amount_field')),
+        find.byKey(const Key('movement_amount')),
         '150.00',
       );
 
       // Guardar los cambios mediante el formulario.
-      await tester.tap(find.byKey(const Key('save_movement_edit')));
+      await tester.ensureVisible(find.byKey(const Key('movement_save')));
+      await tester.tap(find.byKey(const Key('movement_save')));
 
       await tester.pumpAndSettle();
 
@@ -294,6 +295,19 @@ void main() {
 
       await tester.tap(find.byKey(const Key('delete_movement_accion_egreso')));
 
+      await tester.pumpAndSettle();
+      expect(find.text('Eliminar movimiento'), findsOneWidget);
+      expect(repository.removeCount, 0);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(repository.removeCount, 0);
+      expect(
+        find.byKey(const Key('movement_amount_accion_egreso')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('delete_movement_accion_egreso')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('delete_confirm')));
       await tester.pumpAndSettle();
 
       // =================================================

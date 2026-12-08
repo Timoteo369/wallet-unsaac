@@ -1502,8 +1502,9 @@ el emulador local de reglas descrito a continuación.
 y un proyecto `demo-*`. Cubre una creación y actualización válidas con
 `serverTimestamp()`, el rechazo de cambios a `createdBy` y `createdAt`, el
 borrado lógico que preserva autoría y la migración de un documento antiguo.
-Las escrituras se quedan en el emulador; este comando no publica reglas ni
-modifica la base de datos real.
+Una sexta prueba verifica la lectura ajena denegada y el rechazo de monto
+negativo, tipo desconocido y campo extra. Las escrituras se quedan en el
+emulador; este comando no publica reglas ni modifica la base de datos real.
 
 Con Node 24.12+ y JDK 21+ disponibles, desde la raíz del repositorio:
 
@@ -1517,4 +1518,32 @@ En Arch Linux, si el Java predeterminado es 17 y Android Studio está instalado
 en `/opt/android-studio`, se puede seleccionar su JBR sin abrir el IDE:
 `export JAVA_HOME=/opt/android-studio/jbr` y
 `export PATH="$JAVA_HOME/bin:$PATH"`. La ejecución local de este conjunto
-terminó con **5/5 pruebas aprobadas**; el emulador se detuvo al finalizar.
+terminó con **6/6 pruebas aprobadas** tras incorporar los casos D3 de S6; el
+emulador se detuvo al finalizar.
+
+### Taller de sesión 06: CRUD reactivo
+
+La pantalla usa un formulario modal compartido para crear y editar movimientos.
+Valida título, categoría, monto y fecha antes de enviar el resultado al BLoC;
+la edición conserva el ID y los metadatos de auditoría. La lista se reconstruye
+desde el resumen del repositorio con `ListView.builder` y una clave por ID.
+Cada baja exige confirmación y mantiene el borrado lógico. El estado vacío
+ofrece la acción de crear, los errores muestran un mensaje con reintento y el
+saldo permanece calculado por `WalletSummary`. `BlocConsumer` separa el
+mensaje de error de la construcción, y `BlocSelector` observa el saldo.
+
+Las reglas vigentes mantienen el aislamiento por UID y rechazan borrado físico,
+monto negativo, tipo desconocido y campos adicionales. La prueba de reglas se
+ejecutó en un proyecto local `demo-*`; el simulador de Console sirve para
+comprobar lecturas simples. Las capturas académicas se guardan fuera de Git.
+
+La verificación local del taller pasó **192/192 pruebas Flutter**, análisis sin
+observaciones y **6/6 pruebas de reglas**. Los dos PDF del docente, prompts y
+registros privados no forman parte del repositorio público.
+
+Los estados de carga inicial y error con reintento se comprueban con un
+repositorio controlado en `test/movement_loading_error_widget_test.dart`.
+La prueba mantiene la primera lectura pendiente, comprueba el indicador y
+luego entrega un resumen vacío; la otra provoca un fallo local, pulsa
+«Reintentar» y verifica que la lectura se recupere. La prueba de eliminación
+comprueba que «Cancelar» deja el movimiento intacto.

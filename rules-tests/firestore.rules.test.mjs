@@ -130,3 +130,13 @@ test('migra un documento antiguo en la primera actualización autorizada', async
   assert.equal(migrated.createdBy, uid);
   assert.ok(migrated.createdAt instanceof firebase.firestore.Timestamp);
 });
+
+test('aísla usuarios y rechaza monto, tipo y campo extra inválidos', async () => {
+  const document = ownerDocument();
+  await assertSucceeds(document.set(validDocument()));
+  const outsider = environment.authenticatedContext('uid-other').firestore();
+  await assertFails(outsider.collection(`users/${uid}/transactions`).get());
+  await assertFails(document.update({ amount: -1, updatedAt: serverTimestamp() }));
+  await assertFails(document.update({ type: 'other', updatedAt: serverTimestamp() }));
+  await assertFails(document.update({ unexpected: true, updatedAt: serverTimestamp() }));
+});
