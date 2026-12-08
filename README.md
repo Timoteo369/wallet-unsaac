@@ -1446,4 +1446,17 @@ actualizaciones y edición que mueve un registro fuera del mes. La suite en
 La interfaz mensual aún no se conecta a esta API; el alcance del reto es el
 contrato y los dos repositorios.
 
-Los retos 2 y 3 se desarrollarán en ramas separadas desde el taller estable.
+### Reto 2 de S5: borrado lógico (rama independiente)
+
+Cada transacción puede tener `deletedAt` (`Timestamp` o `null`). Los documentos
+anteriores sin este campo siguen activos. `removeMovement`, `softDelete` y
+`clearMovements` marcan los documentos activos con fecha de eliminación;
+`watchSummary` y `loadSummary` excluyen esas transacciones de la lista y los
+totales. El ID documental permanece para una futura papelera o restauración.
+El modo local aplica la misma regla y permite consultar `archivedMovements`.
+
+Las reglas admiten el campo opcional y su tipo, permiten marcar como eliminado
+solo un documento activo del propietario y deniegan la eliminación física.
+Las reglas R2 se desplegaron con autorización y se verificaron con un ingreso
+de S/ 13.37: el saldo disminuyó en esa cantidad y el mismo documento mantuvo
+su ID con `deletedAt` convertido en Timestamp.

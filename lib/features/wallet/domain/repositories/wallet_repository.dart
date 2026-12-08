@@ -27,13 +27,16 @@ abstract interface class WalletRepository {
   /// Devuelve el resumen actualizado.
   Future<WalletSummary> removeMovement(String movementId);
 
+  /// Marca el movimiento como eliminado sin borrar su documento ni su ID.
+  Future<WalletSummary> softDelete(String movementId);
+
   /// Actualiza un movimiento existente conservando su identificador.
   ///
   /// La implementación debe localizar el movimiento mediante su ID,
   /// reemplazarlo sin alterar su posición y devolver el resumen actualizado.
   Future<WalletSummary> updateMovement(Movement movement);
 
-  /// Elimina todos los movimientos del historial.
+  /// Marca como eliminados todos los movimientos activos del historial.
   ///
   /// Devuelve el resumen actualizado, sin movimientos.
   Future<WalletSummary> clearMovements();

@@ -71,9 +71,18 @@ class InMemoryWalletRepository implements WalletRepository {
   /// Si el identificador no existe, la lista permanece igual.
   @override
   Future<WalletSummary> removeMovement(String movementId) async {
-    await _simulateNetwork();
+    return softDelete(movementId);
+  }
 
-    _movements.removeWhere((movement) => movement.id == movementId);
+  @override
+  Future<WalletSummary> softDelete(String movementId) async {
+    await _simulateNetwork();
+    final index = _movements.indexWhere(
+      (movement) => movement.id == movementId && !movement.isDeleted,
+    );
+    if (index != -1) {
+      _movements[index] = _movements[index].copyWith(deletedAt: DateTime.now());
+    }
     final summary = _snapshot();
     _changes.add(summary);
     return summary;
@@ -92,7 +101,7 @@ class InMemoryWalletRepository implements WalletRepository {
     final index = _movements.indexWhere((item) => item.id == movement.id);
 
     // Evitar modificar el historial si el movimiento no existe.
-    if (index == -1) {
+    if (index == -1 || _movements[index].isDeleted) {
       throw Exception('No se encontró el movimiento con ID ${movement.id}');
     }
 
@@ -110,7 +119,12 @@ class InMemoryWalletRepository implements WalletRepository {
   Future<WalletSummary> clearMovements() async {
     await _simulateNetwork();
 
-    _movements.clear();
+    final deletedAt = DateTime.now();
+    for (var index = 0; index < _movements.length; index++) {
+      if (!_movements[index].isDeleted) {
+        _movements[index] = _movements[index].copyWith(deletedAt: deletedAt);
+      }
+    }
     final summary = _snapshot();
     _changes.add(summary);
     return summary;
@@ -129,8 +143,17 @@ class InMemoryWalletRepository implements WalletRepository {
   ///
   /// Impide modificar directamente la lista desde la interfaz.
   WalletSummary _snapshot() {
-    return WalletSummary(movements: List<Movement>.unmodifiable(_movements));
+    return WalletSummary(
+      movements: List<Movement>.unmodifiable(
+        _movements.where((movement) => !movement.isDeleted),
+      ),
+    );
   }
+
+  /// Permite reconstruir la papelera local sin alterar los identificadores.
+  List<Movement> get archivedMovements => List<Movement>.unmodifiable(
+    _movements.where((movement) => movement.isDeleted),
+  );
 
   static final List<Movement> _demoMovements = <Movement>[
     Movement(

@@ -55,6 +55,10 @@ class _DeferredSavingRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> softDelete(String movementId) =>
+      removeMovement(movementId);
+
+  @override
   Future<WalletSummary> removeMovement(String movementId) async {
     throw UnsupportedError('Operación no utilizada en esta prueba.');
   }

@@ -15,12 +15,12 @@ class WalletSummary extends Equatable {
 
   /// Calcula el total de ingresos.
   double get income => movements
-      .where((movement) => movement.isIncome)
+      .where((movement) => !movement.isDeleted && movement.isIncome)
       .fold(0, (total, movement) => total + movement.amount);
 
   /// Calcula el total de egresos.
   double get expenses => movements
-      .where((movement) => !movement.isIncome)
+      .where((movement) => !movement.isDeleted && !movement.isIncome)
       .fold(0, (total, movement) => total + movement.amount);
 
   /// Calcula el saldo disponible.

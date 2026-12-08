@@ -55,6 +55,10 @@ class _FilterTestRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> softDelete(String movementId) =>
+      removeMovement(movementId);
+
+  @override
   Future<WalletSummary> removeMovement(String movementId) async {
     throw UnsupportedError('No utilizado en estas pruebas');
   }

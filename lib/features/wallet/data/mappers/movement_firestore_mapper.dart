@@ -9,6 +9,9 @@ abstract final class MovementFirestoreMapper {
     'amount': movement.amount,
     'type': movement.type.name,
     'date': Timestamp.fromDate(movement.date),
+    'deletedAt': movement.deletedAt == null
+        ? null
+        : Timestamp.fromDate(movement.deletedAt!),
   };
 
   static Movement fromMap(String id, Map<String, dynamic> data) {
@@ -23,6 +26,7 @@ abstract final class MovementFirestoreMapper {
     final title = rawTitle is String ? rawTitle.trim() : '';
     final rawCategory = data['category'];
     final rawAmount = data['amount'];
+    final rawDeletedAt = data['deletedAt'];
     return Movement(
       id: id,
       title: title.isEmpty ? 'Sin título' : title,
@@ -32,6 +36,7 @@ abstract final class MovementFirestoreMapper {
           ? MovementType.income
           : MovementType.expense,
       date: date,
+      deletedAt: rawDeletedAt is Timestamp ? rawDeletedAt.toDate() : null,
     );
   }
 

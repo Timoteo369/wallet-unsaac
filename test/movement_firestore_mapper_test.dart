@@ -17,11 +17,19 @@ void main() {
     final map = MovementFirestoreMapper.toMap(movement);
     expect(
       map.keys,
-      unorderedEquals(['title', 'category', 'amount', 'type', 'date']),
+      unorderedEquals([
+        'title',
+        'category',
+        'amount',
+        'type',
+        'date',
+        'deletedAt',
+      ]),
     );
     expect(map['date'], isA<Timestamp>());
     expect((map['date']! as Timestamp).toDate(), date);
     expect(map['type'], 'income');
+    expect(map['deletedAt'], isNull);
   });
 
   test('fromMap reconstruye el ID del documento y la fecha', () {
@@ -37,6 +45,24 @@ void main() {
     expect(movement.amount, 48);
     expect(movement.type, MovementType.expense);
     expect(movement.date, date);
+    expect(movement.deletedAt, isNull);
+  });
+
+  test('deletedAt conserva la fecha y el ID al reconstruir la papelera', () {
+    final deletedAt = DateTime(2026, 12, 7, 9);
+    final movement = MovementFirestoreMapper.fromMap('tx-deleted', {
+      'title': 'Archivado',
+      'category': 'Prueba',
+      'amount': 30,
+      'type': 'expense',
+      'date': Timestamp.fromDate(DateTime(2026, 12, 1)),
+      'deletedAt': Timestamp.fromDate(deletedAt),
+    });
+    expect(movement.id, 'tx-deleted');
+    expect(movement.isDeleted, isTrue);
+    expect(movement.deletedAt, deletedAt);
+    final map = MovementFirestoreMapper.toMap(movement);
+    expect((map['deletedAt']! as Timestamp).toDate(), deletedAt);
   });
 
   test('fromMap tolera campos faltantes sin romper la lista', () {
