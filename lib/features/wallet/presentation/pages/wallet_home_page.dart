@@ -327,7 +327,11 @@ class WalletHomePage extends StatelessWidget {
             // disponible y se conserva la pantalla de error.
             //
             // Si ya existía un resumen, se mantiene el historial.
-            MovementsFailure(:final message, :final summary) =>
+            MovementsFailure(
+              :final message,
+              :final summary,
+              :final isSyncing,
+            ) =>
               summary == null
                   ? _ErrorView(
                       message: message,
@@ -340,17 +344,20 @@ class WalletHomePage extends StatelessWidget {
                   : _MovementsView(
                       summary: summary,
                       isSaving: false,
+                      isSyncing: isSyncing,
                       firebaseStatus: firebaseStatus,
                       user: user,
                     ),
 
             // Estado exitoso: mostrar el resumen financiero.
-            MovementsReady(:final summary, :final isSaving) => _MovementsView(
-              summary: summary,
-              isSaving: isSaving,
-              firebaseStatus: firebaseStatus,
-              user: user,
-            ),
+            MovementsReady(:final summary, :final isSaving, :final isSyncing) =>
+              _MovementsView(
+                summary: summary,
+                isSaving: isSaving,
+                isSyncing: isSyncing,
+                firebaseStatus: firebaseStatus,
+                user: user,
+              ),
           };
         },
       ),
@@ -366,6 +373,7 @@ class _MovementsView extends StatelessWidget {
   const _MovementsView({
     required this.summary,
     required this.isSaving,
+    required this.isSyncing,
     required this.firebaseStatus,
     this.user,
   });
@@ -375,6 +383,7 @@ class _MovementsView extends StatelessWidget {
 
   /// Indica si se está registrando un movimiento.
   final bool isSaving;
+  final bool isSyncing;
   final FirebaseStatus firebaseStatus;
 
   /// Usuario cuyo nombre aparecerá en el saludo.
@@ -732,6 +741,12 @@ class _MovementsView extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
 
+            const SizedBox(height: 12),
+          ],
+          if (isSyncing) ...[
+            const LinearProgressIndicator(key: Key('movement_sync_progress')),
+            const SizedBox(height: 8),
+            const Text('Sincronizando...', key: Key('movement_sync_text')),
             const SizedBox(height: 12),
           ],
 

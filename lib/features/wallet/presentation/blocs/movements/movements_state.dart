@@ -50,6 +50,7 @@ final class MovementsReady extends MovementsState {
   const MovementsReady(
     this.summary, {
     this.isSaving = false,
+    this.isSyncing = false,
     this.filter = MovementFilter.all,
   });
 
@@ -61,6 +62,9 @@ final class MovementsReady extends MovementsState {
 
   /// Indica si se está registrando un movimiento.
   final bool isSaving;
+
+  /// An edit is visible while its repository write is still pending.
+  final bool isSyncing;
 
   /// Filtro seleccionado por el usuario.
   final MovementFilter filter;
@@ -95,11 +99,13 @@ final class MovementsReady extends MovementsState {
   MovementsReady copyWith({
     WalletSummary? summary,
     bool? isSaving,
+    bool? isSyncing,
     MovementFilter? filter,
   }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
+      isSyncing: isSyncing ?? this.isSyncing,
       filter: filter ?? this.filter,
     );
   }
@@ -107,7 +113,7 @@ final class MovementsReady extends MovementsState {
   /// Equatable considera los datos financieros,
   /// el estado de guardado y el filtro seleccionado.
   @override
-  List<Object?> get props => [summary, isSaving, filter];
+  List<Object?> get props => [summary, isSaving, isSyncing, filter];
 }
 
 /// Representa un error durante una operación de movimientos.
@@ -119,6 +125,7 @@ final class MovementsFailure extends MovementsState {
     this.message, {
     this.summary,
     this.filter = MovementFilter.all,
+    this.isSyncing = false,
   });
 
   /// Mensaje que explica el error.
@@ -129,10 +136,11 @@ final class MovementsFailure extends MovementsState {
 
   /// Filtro seleccionado antes de producirse el error.
   final MovementFilter filter;
+  final bool isSyncing;
 
   /// Indica si existe información financiera anterior.
   bool get hasPreviousSummary => summary != null;
 
   @override
-  List<Object?> get props => [message, summary, filter];
+  List<Object?> get props => [message, summary, filter, isSyncing];
 }

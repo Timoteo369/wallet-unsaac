@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
@@ -37,6 +38,10 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   StreamSubscription<WalletSummary>? _watchSubscription;
   int _sessionGeneration = 0;
   String? _watchedUid;
+  WalletSummary? _confirmedSummary;
+  final Map<int, Movement> _pendingEdits = {};
+  int _nextEditId = 0;
+  Future<void> _editQueue = Future<void>.value();
 
   Future<void> _onSessionChanged(
     MovementsSessionChanged event,
@@ -45,6 +50,9 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     if (_watchedUid == event.uid) return;
     _watchedUid = event.uid;
     final generation = ++_sessionGeneration;
+    _confirmedSummary = null;
+    _pendingEdits.clear();
+    _editQueue = Future<void>.value();
     await _watchSubscription?.cancel();
     _watchSubscription = null;
     if (emit.isDone || generation != _sessionGeneration) return;
@@ -53,7 +61,9 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     emit(const MovementsLoading());
     _watchSubscription = _repository.watchSummary().listen(
       (summary) {
-        if (!isClosed) add(MovementsSummaryArrived(generation, summary));
+        if (!isClosed && _pendingEdits.isEmpty) {
+          add(MovementsSummaryArrived(generation, summary));
+        }
       },
       onError: (Object _, StackTrace _) {
         if (!isClosed) add(MovementsWatchFailed(generation));
@@ -66,6 +76,10 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     Emitter<MovementsState> emit,
   ) {
     if (event.generation != _sessionGeneration || _watchedUid == null) return;
+    // Local Firestore snapshots may precede server confirmation. Keep the
+    // confirmed base until all writes finish, then accept the next snapshot.
+    if (_pendingEdits.isNotEmpty) return;
+    _confirmedSummary = event.summary;
     final filter = switch (state) {
       MovementsReady(:final filter) => filter,
       MovementsFailure(:final filter) => filter,
@@ -221,12 +235,78 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   ///
   /// El repositorio lo reemplaza por su identificador sin
   /// modificar su posición en el historial.
-  Future<void> _onUpdated(MovementUpdated event, Emitter<MovementsState> emit) {
-    return _execute(
-      emit,
-      updateFailureMessage,
-      () => _repository.updateMovement(event.movement),
+  WalletSummary _withPending(WalletSummary confirmed) {
+    final movements = List<Movement>.of(confirmed.movements);
+    for (final edit in _pendingEdits.values) {
+      final index = movements.indexWhere((item) => item.id == edit.id);
+      if (index >= 0) movements[index] = edit;
+    }
+    return WalletSummary(movements: List<Movement>.unmodifiable(movements));
+  }
+
+  MovementFilter _currentFilter() => switch (state) {
+    MovementsReady(:final filter) => filter,
+    MovementsFailure(:final filter) => filter,
+    _ => MovementFilter.all,
+  };
+
+  Future<void> _onUpdated(
+    MovementUpdated event,
+    Emitter<MovementsState> emit,
+  ) async {
+    final base = _pendingEdits.isEmpty
+        ? _getPreviousSummary(state)
+        : _confirmedSummary;
+    if (base == null || !base.movements.any((m) => m.id == event.movement.id)) {
+      return _execute(
+        emit,
+        updateFailureMessage,
+        () => _repository.updateMovement(event.movement),
+      );
+    }
+    _confirmedSummary ??= base;
+    final generation = _sessionGeneration;
+    final editId = ++_nextEditId;
+    _pendingEdits[editId] = event.movement;
+    emit(
+      MovementsReady(
+        _withPending(_confirmedSummary!),
+        filter: _currentFilter(),
+        isSyncing: true,
+      ),
     );
+
+    final previous = _editQueue;
+    final completion = Completer<void>();
+    _editQueue = completion.future;
+    try {
+      await previous;
+      if (generation != _sessionGeneration || emit.isDone) return;
+      final updated = await _repository.updateMovement(event.movement);
+      if (generation != _sessionGeneration || emit.isDone) return;
+      _confirmedSummary = updated;
+      _pendingEdits.remove(editId);
+      emit(
+        MovementsReady(
+          _withPending(updated),
+          filter: _currentFilter(),
+          isSyncing: _pendingEdits.isNotEmpty,
+        ),
+      );
+    } on Exception {
+      if (generation != _sessionGeneration || emit.isDone) return;
+      _pendingEdits.remove(editId);
+      emit(
+        MovementsFailure(
+          updateFailureMessage,
+          summary: _withPending(_confirmedSummary!),
+          filter: _currentFilter(),
+          isSyncing: _pendingEdits.isNotEmpty,
+        ),
+      );
+    } finally {
+      completion.complete();
+    }
   }
 
   // ============================================================
@@ -287,6 +367,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       final updatedSummary = await operation();
 
       if (emit.isDone || generation != _sessionGeneration) return;
+      if (_pendingEdits.isEmpty) _confirmedSummary = updatedSummary;
 
       // Actualizar los datos sin restablecer el filtro.
       emit(MovementsReady(updatedSummary, filter: currentFilter()));

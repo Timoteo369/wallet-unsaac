@@ -1547,3 +1547,21 @@ La prueba mantiene la primera lectura pendiente, comprueba el indicador y
 luego entrega un resumen vacío; la otra provoca un fallo local, pulsa
 «Reintentar» y verifica que la lectura se recupere. La prueba de eliminación
 comprueba que «Cancelar» deja el movimiento intacto.
+
+### Sesión 06, reto 1: actualización optimista
+
+Al guardar una edición, `MovementsBloc` muestra inmediatamente el movimiento
+actualizado y marca `isSyncing`; la pantalla presenta «Sincronizando...».
+Las escrituras se ejecutan en orden, mientras las ediciones pendientes se
+aplican sobre el último resumen confirmado. Una respuesta fallida retira solo
+su edición pendiente y muestra el resumen confirmado con el error. Los
+snapshots recibidos durante una escritura pendiente no se interpretan como
+confirmación del servidor: Firestore puede emitir cambios locales antes de
+aceptar o rechazar la operación. Tras una escritura válida, el resultado del
+repositorio actualiza la base confirmada. Al cambiar de sesión se descartan
+ediciones y respuestas de la sesión anterior.
+
+Las pruebas del reto cubren cambio inmediato, indicador, confirmación,
+rollback, ediciones consecutivas, ausencia de duplicados, emisión durante
+una escritura pendiente y cambio de sesión. El stream del repositorio sigue
+alimentando el resumen cuando no hay escrituras pendientes.
