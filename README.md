@@ -1599,3 +1599,27 @@ transición solo al propietario, con lista explícita de campos modificables, y
 siguen denegando la eliminación física. La consulta de papelera usa el
 `orderBy('date')` existente y filtra los eliminados en el cliente, sin índice
 adicional. Para historiales grandes será necesaria paginación.
+
+### Cierre técnico de sesión 06
+
+La versión integrada conserva CRUD reactivo por UID, formulario validado,
+confirmación de borrado, estados de carga/vacío/error, saldo calculado en el
+dominio, lista con `ListView.builder` y `ValueKey`, y pruebas de Bloc y
+widgets. El flujo sigue eventos del Bloc, repositorio, stream, estado y vista;
+`BlocConsumer` atiende errores y `BlocSelector` limita reconstrucciones del
+saldo y los filtros.
+
+Los tres retos añaden actualización optimista con rollback, búsqueda local
+combinada con filtros, y papelera con restauración del mismo documento. Las
+reglas mantienen aislamiento por propietario, auditoría, rechazo de cambios
+financieros indebidos durante restauración y prohibición de borrado físico.
+Las reglas de restauración se publicaron en `wallet-unsaac-fc514` con
+autorización; no se publicaron índices nuevos.
+
+Verificación de la rama integrada `sesion-06`: `flutter analyze --no-pub`
+sin observaciones, `flutter test --no-pub --concurrency=1` con **205/205**
+pruebas aprobadas y Firebase Emulator Suite con **8/8** pruebas de reglas.
+El APK debug compiló y la restauración se verificó en Android y Firestore:
+el ID y la autoría se conservaron, `deletedAt` volvió a `null` y el saldo
+recuperó el importe. Las capturas y registros académicos se conservan fuera
+del repositorio.
