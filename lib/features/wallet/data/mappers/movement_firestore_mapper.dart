@@ -14,6 +14,58 @@ abstract final class MovementFirestoreMapper {
         : Timestamp.fromDate(movement.deletedAt!),
   };
 
+  /// La autoría proviene de Auth y las fechas del servidor, no del formulario.
+  static Map<String, Object?> toCreateMap(Movement movement, String uid) => {
+    ...toMap(movement),
+    'createdAt': FieldValue.serverTimestamp(),
+    'updatedAt': FieldValue.serverTimestamp(),
+    'createdBy': uid,
+  };
+
+  /// Conserva autor y fecha originales; migra documentos D3 en su primera edición.
+  static Map<String, Object?> toUpdateMap(
+    Movement movement,
+    String uid,
+    Map<String, dynamic> existing,
+  ) {
+    final existingCount = _auditFieldCount(existing);
+    return {
+      ...toMap(movement),
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (existingCount == 0) ...{
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': uid,
+      },
+    };
+  }
+
+  /// Marca como eliminado y actualiza la auditoría; migra documentos antiguos.
+  static Map<String, Object?> toSoftDeleteMap(
+    String uid,
+    Map<String, dynamic> existing,
+  ) {
+    final existingCount = _auditFieldCount(existing);
+    return {
+      'deletedAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (existingCount == 0) ...{
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': uid,
+      },
+    };
+  }
+
+  static int _auditFieldCount(Map<String, dynamic> existing) {
+    const auditKeys = ['createdAt', 'updatedAt', 'createdBy'];
+    final count = auditKeys.where(existing.containsKey).length;
+    if (count != 0 && count != auditKeys.length) {
+      throw StateError(
+        'El documento tiene metadatos de auditoría incompletos.',
+      );
+    }
+    return count;
+  }
+
   static Movement fromMap(String id, Map<String, dynamic> data) {
     final rawDate = data['date'];
     final DateTime date = switch (rawDate) {
@@ -27,6 +79,9 @@ abstract final class MovementFirestoreMapper {
     final rawCategory = data['category'];
     final rawAmount = data['amount'];
     final rawDeletedAt = data['deletedAt'];
+    final rawCreatedAt = data['createdAt'];
+    final rawUpdatedAt = data['updatedAt'];
+    final rawCreatedBy = data['createdBy'];
     return Movement(
       id: id,
       title: title.isEmpty ? 'Sin título' : title,
@@ -37,6 +92,9 @@ abstract final class MovementFirestoreMapper {
           : MovementType.expense,
       date: date,
       deletedAt: rawDeletedAt is Timestamp ? rawDeletedAt.toDate() : null,
+      createdAt: rawCreatedAt is Timestamp ? rawCreatedAt.toDate() : null,
+      updatedAt: rawUpdatedAt is Timestamp ? rawUpdatedAt.toDate() : null,
+      createdBy: rawCreatedBy is String ? rawCreatedBy : null,
     );
   }
 

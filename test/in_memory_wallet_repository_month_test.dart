@@ -68,4 +68,27 @@ void main() {
       expect(iterator.current.balance, 0);
     },
   );
+
+  test(
+    'watchMonth excluye borrados lógicos y conserva el ID archivado',
+    () async {
+      final repository = InMemoryWalletRepository(
+        latency: Duration.zero,
+        movements: [_movement('nov', DateTime.utc(2026, 11, 5), amount: 13.37)],
+      );
+      addTearDown(repository.dispose);
+      final iterator = StreamIterator(
+        repository.watchMonth(DateTime.utc(2026, 11)),
+      );
+      addTearDown(iterator.cancel);
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.balance, 13.37);
+
+      await repository.softDelete('nov');
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.movements, isEmpty);
+      expect(iterator.current.balance, 0);
+      expect(repository.archivedMovements.single.id, 'nov');
+    },
+  );
 }

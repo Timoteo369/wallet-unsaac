@@ -5,7 +5,8 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
     function validTransaction(data) {
-      return data.keys().hasOnly(['title', 'category', 'amount', 'type', 'date', 'deletedAt'])
+      return data.keys().hasOnly(['title', 'category', 'amount', 'type', 'date',
+        'deletedAt', 'createdAt', 'updatedAt', 'createdBy'])
         && data.keys().hasAll(['title', 'category', 'amount', 'type', 'date'])
         && data.title is string && data.title.size() > 0 && data.title.size() <= 120
         && data.category is string && data.category.size() <= 60
@@ -18,15 +19,43 @@ service cloud.firestore {
     function activeTransaction(data) {
       return !data.keys().hasAny(['deletedAt']) || data.deletedAt == null;
     }
+    function validDeletionUpdate() {
+      return activeTransaction(request.resource.data)
+        || request.resource.data.deletedAt == request.time;
+    }
+    function validAudit(data) {
+      return data.keys().hasAll(['createdAt', 'updatedAt', 'createdBy'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.createdBy is string;
+    }
+    function legacyTransaction(data) {
+      return !data.keys().hasAny(['createdAt', 'updatedAt', 'createdBy']);
+    }
+    function validAuditUpdate(uid) {
+      return request.resource.data.createdBy == uid
+        && request.resource.data.updatedAt == request.time
+        && ((legacyTransaction(resource.data)
+            && request.resource.data.createdAt == request.time)
+          || (resource.data.keys().hasAll(['createdAt', 'updatedAt', 'createdBy'])
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.createdBy == resource.data.createdBy));
+    }
     match /users/{uid} {
       allow read, create, update: if owns(uid);
       allow delete: if false;
       match /transactions/{txId} {
         allow read: if owns(uid);
         allow create: if owns(uid) && validTransaction(request.resource.data)
-          && activeTransaction(request.resource.data);
+          && activeTransaction(request.resource.data)
+          && validAudit(request.resource.data)
+          && request.resource.data.createdBy == uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if owns(uid) && activeTransaction(resource.data)
-          && validTransaction(request.resource.data);
+          && validTransaction(request.resource.data)
+          && validAudit(request.resource.data) && validAuditUpdate(uid)
+          && validDeletionUpdate();
         allow delete: if false;
       }
     }

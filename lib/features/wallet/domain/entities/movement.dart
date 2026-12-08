@@ -19,6 +19,9 @@ class Movement extends Equatable {
     required this.type,
     required this.date,
     this.deletedAt,
+    this.createdAt,
+    this.updatedAt,
+    this.createdBy,
   });
 
   final String id;
@@ -30,6 +33,15 @@ class Movement extends Equatable {
   final DateTime? deletedAt;
 
   bool get isDeleted => deletedAt != null;
+
+  /// Fecha de creación registrada por Firestore; ausente en documentos antiguos.
+  final DateTime? createdAt;
+
+  /// Fecha de última escritura registrada por Firestore.
+  final DateTime? updatedAt;
+
+  /// UID del autor original; ausente en documentos anteriores a la auditoría.
+  final String? createdBy;
 
   /// Indica si el movimiento es un ingreso.
   bool get isIncome => type == MovementType.income;
@@ -48,6 +60,9 @@ class Movement extends Equatable {
     MovementType? type,
     DateTime? date,
     DateTime? deletedAt,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? createdBy,
   }) {
     return Movement(
       id: id,
@@ -57,6 +72,9 @@ class Movement extends Equatable {
       type: type ?? this.type,
       date: date ?? this.date,
       deletedAt: deletedAt ?? this.deletedAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      createdBy: createdBy ?? this.createdBy,
     );
   }
 
@@ -70,5 +88,8 @@ class Movement extends Equatable {
     type,
     date,
     deletedAt,
+    createdAt,
+    updatedAt,
+    createdBy,
   ];
 }

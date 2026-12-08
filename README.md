@@ -1379,29 +1379,37 @@ Ruta: `users/{uid}/transactions/{txId}`. El UID procede de Authentication y
 el ID del movimiento del documento, sin duplicarlo como campo. La
 subcolección facilita consultas aisladas y reglas por propietario.
 
-| Campo | Tipo | Restricción inicial |
+| Campo | Tipo | Validación integrada |
 |---|---|---|
 | `title` | string | 1–120 caracteres |
 | `category` | string | hasta 60 caracteres |
 | `amount` | number | mayor que 0 y hasta 1 000 000 |
 | `type` | string | `income` o `expense` |
 | `date` | Timestamp | fecha del movimiento |
+| `deletedAt` | Timestamp o null | null si está activo; fecha del servidor al borrar |
+| `createdAt` | Timestamp | fecha del servidor al crear o migrar |
+| `updatedAt` | Timestamp | fecha del servidor en cada escritura |
+| `createdBy` | string | UID autenticado del autor original |
 
 `MovementFirestoreMapper` traduce `DateTime` y `Timestamp`, reconstruye el
-ID documental y tolera campos faltantes al leer. La escritura produce solo
-los cinco campos. Las reglas rechazan escrituras malformadas.
+ID documental y tolera campos faltantes al leer. En el taller D3, la escritura
+producía los cinco campos financieros; R2 añade `deletedAt` y R3 añade auditoría. Las reglas
+rechazan escrituras malformadas.
 
 ### Seguridad, índice y caché
 
 `firestore.rules` exige autenticación y UID igual al de la ruta. Solo el
-dueño puede leer o eliminar transacciones; crear y actualizar requieren
-campos válidos. El documento `users/{uid}` no puede borrarse desde el cliente.
+dueño puede leer o escribir transacciones; crear y actualizar requieren
+campos válidos y fechas del servidor. Una transacción borrada no admite nuevas
+ediciones. El documento `users/{uid}` no puede borrarse desde el cliente.
 
 | Operación | Propietario | Otro usuario | Sin sesión |
 |---|---|---|---|
 | Leer | Permitido | Denegado | Denegado |
-| Crear o actualizar | Permitido con datos válidos | Denegado | Denegado |
-| Eliminar | Permitido | Denegado | Denegado |
+| Crear | Permitido con campos y auditoría válidos | Denegado | Denegado |
+| Actualizar activo | Permitido sin cambiar autor ni creación | Denegado | Denegado |
+| Borrado lógico | Permitido con fecha del servidor | Denegado | Denegado |
+| Eliminación física | Denegada | Denegada | Denegada |
 
 `firestore.indexes.json` declara `transactions`: `type` ascendente y `date`
 descendente. La consulta principal ordena por `date` y usa el índice de un
@@ -1444,7 +1452,8 @@ Cuatro pruebas nuevas cubren límites inclusivo/exclusivo, salto de año, orden,
 actualizaciones y edición que mueve un registro fuera del mes. La suite en
 `sesion-05-reto-1` aprobó **177/177** pruebas reales y el análisis está limpio.
 La interfaz mensual aún no se conecta a esta API; el alcance del reto es el
-contrato y los dos repositorios.
+contrato y los dos repositorios. Tras integrarlo con R2, la consulta excluye
+movimientos borrados y sus importes.
 
 ### Reto 2 de S5: borrado lógico (rama independiente)
 
@@ -1460,3 +1469,42 @@ solo un documento activo del propietario y deniegan la eliminación física.
 Las reglas R2 se desplegaron con autorización y se verificaron con un ingreso
 de S/ 13.37: el saldo disminuyó en esa cantidad y el mismo documento mantuvo
 su ID con `deletedAt` convertido en Timestamp.
+
+### Reto 3 de S5: auditoría de escrituras (rama independiente)
+
+Las transacciones nuevas incorporan `createdAt`, `updatedAt` y `createdBy`.
+Firestore genera ambas fechas con `FieldValue.serverTimestamp()` y el UID
+procede de la sesión autenticada. El mapeador lee estos campos opcionales para
+mantener compatibles los documentos D3 antiguos. En una edición normal se
+envían los datos financieros, `deletedAt` y `updatedAt`; `createdAt` y `createdBy`
+permanecen en el documento sin sobrescribirse.
+
+En la primera edición o eliminación lógica de un documento antiguo sin auditoría se añaden los tres
+campos. Su `createdAt` representa **la fecha de migración**, pues la fecha
+histórica de creación no puede recuperarse con certeza. Los documentos con
+metadatos parciales se rechazan en vez de inventar una autoría. Las reglas
+exigen que las fechas nuevas coincidan con la hora del servidor y que el autor
+sea el UID de la ruta autenticada; impiden cambiar `createdAt` o `createdBy`
+después de su asignación. El cliente no debe elegir `createdBy`: un UID enviado
+desde un formulario permitiría atribuir una escritura a otra persona.
+
+La integración combina los tres retos y prepara reglas que admiten tanto
+`deletedAt` como los campos de auditoría. Su despliegue requiere autorización;
+hasta entonces siguen vigentes las reglas R2 publicadas.
+
+### Integración de S5
+
+`watchMonth` filtra el mes y excluye los movimientos borrados mediante el mismo
+resumen activo que `watchSummary`; por ello sus importes tampoco afectan el
+saldo. Una eliminación individual o masiva registra `deletedAt` y `updatedAt`
+con hora del servidor. Si el documento no tenía auditoría, añade `createdAt`
+como fecha de migración y `createdBy` con el UID autenticado; si ya la tenía,
+preserva ambas. La actualización usa una transacción para resolver lecturas
+concurrentes al migrar documentos antiguos. Las reglas combinadas admiten los
+nueve campos legítimos, permiten leer documentos antiguos y deniegan borrado
+físico, autoría ajena y fechas de eliminación falsificadas.
+
+La integración local pasó **188/188 pruebas**, `flutter analyze --no-pub` sin
+observaciones y compilación de reglas en modo dry-run. El APK debug compiló con
+el emulador apagado. Las verificaciones remotas de auditoría y reglas combinadas
+quedan pendientes de despliegue autorizado y capturas manuales.

@@ -67,16 +67,24 @@ class FirestoreWalletRepository implements WalletRepository {
     final uid = await _uid();
     await _transactions(
       uid,
-    ).doc(movement.id).set(MovementFirestoreMapper.toMap(movement));
+    ).doc(movement.id).set(MovementFirestoreMapper.toCreateMap(movement, uid));
     return _summary(await _ordered(uid).get());
   }
 
   @override
   Future<WalletSummary> updateMovement(Movement movement) async {
     final uid = await _uid();
-    await _transactions(
-      uid,
-    ).doc(movement.id).update(MovementFirestoreMapper.toMap(movement));
+    final reference = _transactions(uid).doc(movement.id);
+    await _firestore.runTransaction((transaction) async {
+      final existing = await transaction.get(reference);
+      if (!existing.exists || existing.data() == null) {
+        throw StateError('No se encontró el movimiento ${movement.id}.');
+      }
+      transaction.update(
+        reference,
+        MovementFirestoreMapper.toUpdateMap(movement, uid, existing.data()!),
+      );
+    });
     return _summary(await _ordered(uid).get());
   }
 
@@ -89,10 +97,15 @@ class FirestoreWalletRepository implements WalletRepository {
   Future<WalletSummary> softDelete(String movementId) async {
     final uid = await _uid();
     final reference = _transactions(uid).doc(movementId);
-    final snapshot = await reference.get();
-    if (snapshot.exists && snapshot.data()?['deletedAt'] == null) {
-      await reference.update({'deletedAt': FieldValue.serverTimestamp()});
-    }
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(reference);
+      final data = snapshot.data();
+      if (data == null || data['deletedAt'] != null) return;
+      transaction.update(
+        reference,
+        MovementFirestoreMapper.toSoftDeleteMap(uid, data),
+      );
+    });
     return _summary(await _ordered(uid).get());
   }
 
@@ -106,9 +119,10 @@ class FirestoreWalletRepository implements WalletRepository {
     for (var offset = 0; offset < documents.length; offset += 450) {
       final batch = _firestore.batch();
       for (final document in documents.skip(offset).take(450)) {
-        batch.update(document.reference, {
-          'deletedAt': FieldValue.serverTimestamp(),
-        });
+        batch.update(
+          document.reference,
+          MovementFirestoreMapper.toSoftDeleteMap(uid, document.data()),
+        );
       }
       await batch.commit();
     }
