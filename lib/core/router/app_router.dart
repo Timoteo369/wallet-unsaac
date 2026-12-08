@@ -17,6 +17,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/pages/settings_page.d
 import 'package:wallet_unsaac/features/wallet/presentation/pages/settings_section_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_shell.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/pages/trash_page.dart';
 
 /// Define las rutas y el control de acceso de Wallet UNSAAC.
 class AppRouter {
@@ -120,6 +121,12 @@ class AppRouter {
           builder: (context, state) =>
               MovementDetailPage(movementId: state.pathParameters['id'] ?? ''),
         ),
+        GoRoute(
+          path: '/trash',
+          name: 'trash',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (context, state) => const TrashPage(),
+        ),
       ],
     );
   }
@@ -156,6 +163,7 @@ class AppRouter {
       path == '/home' ||
       path == '/profile' ||
       path == '/settings' ||
+      path == '/trash' ||
       RegExp(r'^/settings/[^/]+$').hasMatch(path) ||
       RegExp(r'^/movement/[^/]+$').hasMatch(path);
 
@@ -163,6 +171,7 @@ class AppRouter {
       path == '/home' ||
       path == '/profile' ||
       path == '/settings' ||
+      path == '/trash' ||
       RegExp(r'^/settings/[^/]+$').hasMatch(path) ||
       RegExp(r'^/movement/[^/]+$').hasMatch(path);
 

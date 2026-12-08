@@ -107,6 +107,76 @@ test('borrado lógico conserva autor y creación, pero deniega borrado físico',
   await assertFails(document.delete());
 });
 
+test('restaura solo deletedAt y updatedAt del propietario', async () => {
+  const document = ownerDocument();
+  await assertSucceeds(document.set(validDocument()));
+  const created = (await document.get()).data();
+  await assertSucceeds(document.update({
+    deletedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+  const deleted = (await document.get()).data();
+  const outsider = environment.authenticatedContext('uid-other')
+    .firestore().doc(path);
+  await assertFails(outsider.update({
+    deletedAt: null,
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(document.update({
+    deletedAt: null,
+    amount: 99,
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(document.update({
+    deletedAt: null,
+    createdBy: 'uid-other',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(document.update({
+    deletedAt: null,
+    createdAt: firebase.firestore.Timestamp.fromDate(new Date('2020-01-01')),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(document.update({
+    deletedAt: null,
+    updatedAt: serverTimestamp(),
+  }));
+  const restored = (await document.get()).data();
+  assert.equal(restored.deletedAt, null);
+  assert.equal(restored.amount, created.amount);
+  assert.equal(restored.title, created.title);
+  assert.ok(restored.createdAt.isEqual(created.createdAt));
+  assert.equal(restored.createdBy, created.createdBy);
+  assert.ok(restored.updatedAt.toMillis() >= deleted.updatedAt.toMillis());
+  await assertFails(document.delete());
+});
+
+test('restaura documento eliminado anterior a la auditoría sin alterar finanzas', async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc(path).set({
+      title: 'Antiguo',
+      category: 'Prueba',
+      amount: 10,
+      type: 'income',
+      date: new Date('2026-12-08T00:00:00Z'),
+      deletedAt: new Date('2026-12-09T00:00:00Z'),
+    });
+  });
+  const document = ownerDocument();
+  await assertSucceeds(document.update({
+    deletedAt: null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    createdBy: uid,
+  }));
+  const restored = (await document.get()).data();
+  assert.equal(restored.deletedAt, null);
+  assert.equal(restored.title, 'Antiguo');
+  assert.equal(restored.amount, 10);
+  assert.equal(restored.createdBy, uid);
+  assert.ok(restored.createdAt instanceof firebase.firestore.Timestamp);
+});
+
 test('migra un documento antiguo en la primera actualización autorizada', async () => {
   await environment.withSecurityRulesDisabled(async (context) => {
     await context.firestore().doc(path).set({

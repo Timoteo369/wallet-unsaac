@@ -633,10 +633,22 @@ class _MovementsView extends StatelessWidget {
                 onSelected: (value) {
                   if (value == 'clear') {
                     _confirmClearMovements(context);
+                  } else if (value == 'trash') {
+                    context.pushNamed('trash');
                   }
                 },
 
                 itemBuilder: (context) => const [
+                  PopupMenuItem<String>(
+                    value: 'trash',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline),
+                        SizedBox(width: 12),
+                        Text('Papelera'),
+                      ],
+                    ),
+                  ),
                   PopupMenuItem<String>(
                     value: 'clear',
                     child: Row(

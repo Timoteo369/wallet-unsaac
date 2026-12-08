@@ -5,9 +5,10 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/month_range.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/domain/repositories/trash_repository.dart';
 
 /// Repositorio de movimientos aislado por UID autenticado.
-class FirestoreWalletRepository implements WalletRepository {
+class FirestoreWalletRepository implements WalletRepository, TrashRepository {
   FirestoreWalletRepository({FirebaseFirestore? firestore, FirebaseAuth? auth})
     : _firestore = firestore ?? FirebaseFirestore.instance,
       _auth = auth ?? FirebaseAuth.instance;
@@ -49,6 +50,41 @@ class FirestoreWalletRepository implements WalletRepository {
   Stream<WalletSummary> watchSummary() async* {
     final uid = await _uid();
     yield* _ordered(uid).snapshots().map(_summary);
+  }
+
+  List<Movement> _archived(QuerySnapshot<Map<String, dynamic>> snapshot) =>
+      List<Movement>.unmodifiable(
+        snapshot.docs
+            .map(MovementFirestoreMapper.fromSnapshot)
+            .where((movement) => movement.isDeleted),
+      );
+
+  @override
+  Stream<List<Movement>> watchTrash() async* {
+    final uid = await _uid();
+    yield* _ordered(uid).snapshots().map(_archived);
+  }
+
+  @override
+  Future<List<Movement>> loadTrash() async =>
+      _archived(await _ordered(await _uid()).get());
+
+  @override
+  Future<WalletSummary> restoreMovement(String id) async {
+    final uid = await _uid();
+    final reference = _transactions(uid).doc(id);
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(reference);
+      final data = snapshot.data();
+      if (data == null || data['deletedAt'] == null) {
+        throw StateError('Movimiento no encontrado en papelera.');
+      }
+      transaction.update(
+        reference,
+        MovementFirestoreMapper.toRestoreMap(uid, data),
+      );
+    });
+    return _summary(await _ordered(uid).get());
   }
 
   @override

@@ -1582,3 +1582,20 @@ Esta estrategia evita afirmar soporte de subcadenas arbitrarias en Firestore.
 Su costo de filtrado crece con la cantidad de movimientos ya cargados en el
 cliente. Para historiales grandes haría falta paginación o un índice de
 búsqueda específico antes de ampliar el volumen consultado.
+
+### Sesión 06, reto 3: papelera y restauración
+
+El borrado lógico existente conserva el documento y su ID. Los repositorios
+en memoria y Firestore implementan `TrashRepository` para observar la papelera,
+consultarla y restaurar por ID. La ruta protegida `/trash` se abre desde el
+menú de movimientos y muestra fecha de eliminación, estados de carga, error y
+vacío, además de una acción explícita con confirmación visual.
+
+En Firestore, la restauración usa una transacción que exige un documento
+eliminado y cambia `deletedAt` a `null` y `updatedAt` al tiempo del servidor.
+No reescribe los campos financieros ni `createdAt`/`createdBy`; los documentos
+anteriores a la auditoría se completan al restaurar. Las reglas permiten esa
+transición solo al propietario, con lista explícita de campos modificables, y
+siguen denegando la eliminación física. La consulta de papelera usa el
+`orderBy('date')` existente y filtra los eliminados en el cliente, sin índice
+adicional. Para historiales grandes será necesaria paginación.

@@ -55,6 +55,22 @@ abstract final class MovementFirestoreMapper {
     };
   }
 
+  /// Restaura solo el estado de borrado y la fecha de actualización.
+  static Map<String, Object?> toRestoreMap(
+    String uid,
+    Map<String, dynamic> existing,
+  ) {
+    final existingCount = _auditFieldCount(existing);
+    return {
+      'deletedAt': null,
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (existingCount == 0) ...{
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': uid,
+      },
+    };
+  }
+
   static int _auditFieldCount(Map<String, dynamic> existing) {
     const auditKeys = ['createdAt', 'updatedAt', 'createdBy'];
     final count = auditKeys.where(existing.containsKey).length;

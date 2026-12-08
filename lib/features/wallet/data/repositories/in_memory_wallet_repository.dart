@@ -4,13 +4,14 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/month_range.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/domain/repositories/trash_repository.dart';
 
 /// Implementación de demostración con datos en memoria.
 ///
 /// Simula latencia de red para que la interfaz muestre un estado de carga real.
 /// Los cambios se mantienen en memoria mientras exista el repositorio.
 /// Al reiniciar la aplicación, se recuperan los datos de demostración.
-class InMemoryWalletRepository implements WalletRepository {
+class InMemoryWalletRepository implements WalletRepository, TrashRepository {
   InMemoryWalletRepository({
     this.latency = const Duration(milliseconds: 350),
     List<Movement>? movements,
@@ -154,6 +155,48 @@ class InMemoryWalletRepository implements WalletRepository {
   List<Movement> get archivedMovements => List<Movement>.unmodifiable(
     _movements.where((movement) => movement.isDeleted),
   );
+
+  @override
+  Stream<List<Movement>> watchTrash() =>
+      Stream<List<Movement>>.multi((controller) {
+        final subscription = _changes.stream.listen(
+          (_) => controller.add(archivedMovements),
+          onError: controller.addError,
+          onDone: controller.close,
+        );
+        controller.onCancel = subscription.cancel;
+        controller.add(archivedMovements);
+      });
+
+  @override
+  Future<List<Movement>> loadTrash() async {
+    await _simulateNetwork();
+    return archivedMovements;
+  }
+
+  @override
+  Future<WalletSummary> restoreMovement(String id) async {
+    await _simulateNetwork();
+    final index = _movements.indexWhere(
+      (item) => item.id == id && item.isDeleted,
+    );
+    if (index < 0) throw StateError('Movimiento no encontrado en papelera.');
+    final original = _movements[index];
+    _movements[index] = Movement(
+      id: original.id,
+      title: original.title,
+      category: original.category,
+      amount: original.amount,
+      type: original.type,
+      date: original.date,
+      createdAt: original.createdAt,
+      createdBy: original.createdBy,
+      updatedAt: DateTime.now(),
+    );
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
+  }
 
   static final List<Movement> _demoMovements = <Movement>[
     Movement(

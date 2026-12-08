@@ -41,6 +41,16 @@ service cloud.firestore {
             && request.resource.data.createdAt == resource.data.createdAt
             && request.resource.data.createdBy == resource.data.createdBy));
     }
+    function validRestore() {
+      return resource.data.keys().hasAny(['deletedAt'])
+        && resource.data.deletedAt is timestamp
+        && request.resource.data.deletedAt == null
+        && (legacyTransaction(resource.data)
+          ? request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['deletedAt', 'updatedAt', 'createdAt', 'createdBy'])
+          : request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['deletedAt', 'updatedAt']));
+    }
     match /users/{uid} {
       allow read, create, update: if owns(uid);
       allow delete: if false;
@@ -52,10 +62,11 @@ service cloud.firestore {
           && request.resource.data.createdBy == uid
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
-        allow update: if owns(uid) && activeTransaction(resource.data)
+        allow update: if owns(uid)
           && validTransaction(request.resource.data)
           && validAudit(request.resource.data) && validAuditUpdate(uid)
-          && validDeletionUpdate();
+          && ((activeTransaction(resource.data) && validDeletionUpdate())
+            || validRestore());
         allow delete: if false;
       }
     }
