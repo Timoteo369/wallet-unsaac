@@ -52,6 +52,7 @@ final class MovementsReady extends MovementsState {
     this.isSaving = false,
     this.isSyncing = false,
     this.filter = MovementFilter.all,
+    this.query = '',
   });
 
   /// Resumen financiero completo.
@@ -68,6 +69,7 @@ final class MovementsReady extends MovementsState {
 
   /// Filtro seleccionado por el usuario.
   final MovementFilter filter;
+  final String query;
 
   /// Devuelve únicamente los movimientos que cumplen
   /// con el filtro seleccionado.
@@ -75,20 +77,23 @@ final class MovementsReady extends MovementsState {
   /// No modifica los movimientos originales ni el saldo.
   /// La lista resultante es de solo lectura.
   List<Movement> get visibleMovements {
-    final movements = summary.movements;
-
-    return List<Movement>.unmodifiable(switch (filter) {
-      // Mostrar todos los movimientos.
-      MovementFilter.all => movements,
-
-      // Mostrar únicamente los ingresos.
-      MovementFilter.income => movements.where((movement) => movement.isIncome),
-
-      // Mostrar únicamente los egresos.
-      MovementFilter.expense => movements.where(
-        (movement) => !movement.isIncome,
+    String normalized(String value) =>
+        value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    final term = normalized(query);
+    return List<Movement>.unmodifiable(
+      summary.movements.where(
+        (movement) =>
+            !movement.isDeleted &&
+            switch (filter) {
+              MovementFilter.all => true,
+              MovementFilter.income => movement.isIncome,
+              MovementFilter.expense => !movement.isIncome,
+            } &&
+            (term.isEmpty ||
+                normalized(movement.title).contains(term) ||
+                normalized(movement.category).contains(term)),
       ),
-    });
+    );
   }
 
   /// Crea un nuevo estado conservando las propiedades
@@ -101,19 +106,21 @@ final class MovementsReady extends MovementsState {
     bool? isSaving,
     bool? isSyncing,
     MovementFilter? filter,
+    String? query,
   }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
       isSyncing: isSyncing ?? this.isSyncing,
       filter: filter ?? this.filter,
+      query: query ?? this.query,
     );
   }
 
   /// Equatable considera los datos financieros,
   /// el estado de guardado y el filtro seleccionado.
   @override
-  List<Object?> get props => [summary, isSaving, isSyncing, filter];
+  List<Object?> get props => [summary, isSaving, isSyncing, filter, query];
 }
 
 /// Representa un error durante una operación de movimientos.
@@ -126,6 +133,7 @@ final class MovementsFailure extends MovementsState {
     this.summary,
     this.filter = MovementFilter.all,
     this.isSyncing = false,
+    this.query = '',
   });
 
   /// Mensaje que explica el error.
@@ -136,11 +144,12 @@ final class MovementsFailure extends MovementsState {
 
   /// Filtro seleccionado antes de producirse el error.
   final MovementFilter filter;
+  final String query;
   final bool isSyncing;
 
   /// Indica si existe información financiera anterior.
   bool get hasPreviousSummary => summary != null;
 
   @override
-  List<Object?> get props => [message, summary, filter, isSyncing];
+  List<Object?> get props => [message, summary, filter, isSyncing, query];
 }

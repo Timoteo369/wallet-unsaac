@@ -725,6 +725,7 @@ class _MovementsView extends StatelessWidget {
           ),
 
           const SizedBox(height: 12),
+          const _MovementSearchField(),
 
           const SizedBox(height: 4),
 
@@ -760,19 +761,27 @@ class _MovementsView extends StatelessWidget {
           BlocSelector<
             MovementsBloc,
             MovementsState,
-            ({WalletSummary summary, MovementFilter filter})?
+            ({WalletSummary summary, MovementFilter filter, String query})?
           >(
             selector: (state) {
               // Estado normal: utilizar el resumen y filtro
               // proporcionados por MovementsReady.
               if (state is MovementsReady) {
-                return (summary: state.summary, filter: state.filter);
+                return (
+                  summary: state.summary,
+                  filter: state.filter,
+                  query: state.query,
+                );
               }
 
               // Reto 3: conservar los movimientos visibles
               // cuando ocurre un error de operación.
               if (state is MovementsFailure && state.summary != null) {
-                return (summary: state.summary!, filter: state.filter);
+                return (
+                  summary: state.summary!,
+                  filter: state.filter,
+                  query: state.query,
+                );
               }
 
               // No hay información financiera disponible.
@@ -792,10 +801,13 @@ class _MovementsView extends StatelessWidget {
               final visibleMovements = MovementsReady(
                 selection.summary,
                 filter: selection.filter,
+                query: selection.query,
               ).visibleMovements;
 
               // Caso 1: el historial completo está vacío.
-              if (selection.summary.isEmpty) {
+              if (!selection.summary.movements.any(
+                (movement) => !movement.isDeleted,
+              )) {
                 return _EmptyMovements(
                   onCreate: () =>
                       _addDemoMovement(context, MovementType.expense),
@@ -805,12 +817,14 @@ class _MovementsView extends StatelessWidget {
               // Caso 2: existen movimientos, pero ninguno
               // coincide con el filtro seleccionado.
               if (visibleMovements.isEmpty) {
-                return const Padding(
-                  key: Key('movement_filter_empty'),
-                  padding: EdgeInsets.symmetric(vertical: 24),
+                return Padding(
+                  key: const Key('movement_filter_empty'),
+                  padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Center(
                     child: Text(
-                      'No hay movimientos para este filtro.',
+                      selection.query.trim().isEmpty
+                          ? 'No hay movimientos para este filtro.'
+                          : 'No hay movimientos que coincidan con la búsqueda.',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -926,6 +940,67 @@ class _ErrorView extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Búsqueda local sobre el resumen ya cargado.
+class _MovementSearchField extends StatefulWidget {
+  const _MovementSearchField();
+
+  @override
+  State<_MovementSearchField> createState() => _MovementSearchFieldState();
+}
+
+class _MovementSearchFieldState extends State<_MovementSearchField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = context.read<MovementsBloc>().state;
+    _controller = TextEditingController(
+      text: switch (state) {
+        MovementsReady(:final query) => query,
+        MovementsFailure(:final query) => query,
+        _ => '',
+      },
+    )..addListener(_refresh);
+  }
+
+  void _refresh() => setState(() {});
+
+  @override
+  void dispose() {
+    _controller.removeListener(_refresh);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      key: const Key('movement_search_field'),
+      controller: _controller,
+      onChanged: (query) =>
+          context.read<MovementsBloc>().add(MovementsSearchChanged(query)),
+      decoration: InputDecoration(
+        hintText: 'Buscar por título o categoría',
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: _controller.text.isEmpty
+            ? null
+            : IconButton(
+                key: const Key('movement_search_clear'),
+                tooltip: 'Limpiar búsqueda',
+                onPressed: () {
+                  _controller.clear();
+                  context.read<MovementsBloc>().add(
+                    const MovementsSearchChanged(''),
+                  );
+                },
+                icon: const Icon(Icons.close),
+              ),
       ),
     );
   }

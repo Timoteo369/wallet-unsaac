@@ -31,6 +31,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementsCleared>(_onCleared);
     // Reto 4: actualizar el filtro de presentación.
     on<MovementsFilterChanged>(_onFilterChanged);
+    on<MovementsSearchChanged>(_onSearchChanged);
   }
 
   /// Repositorio recibido mediante inyección de dependencias.
@@ -42,6 +43,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   final Map<int, Movement> _pendingEdits = {};
   int _nextEditId = 0;
   Future<void> _editQueue = Future<void>.value();
+  String _searchQuery = '';
 
   Future<void> _onSessionChanged(
     MovementsSessionChanged event,
@@ -53,6 +55,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     _confirmedSummary = null;
     _pendingEdits.clear();
     _editQueue = Future<void>.value();
+    _searchQuery = '';
     await _watchSubscription?.cancel();
     _watchSubscription = null;
     if (emit.isDone || generation != _sessionGeneration) return;
@@ -85,7 +88,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       MovementsFailure(:final filter) => filter,
       _ => MovementFilter.all,
     };
-    emit(MovementsReady(event.summary, filter: filter));
+    emit(MovementsReady(event.summary, filter: filter, query: _searchQuery));
   }
 
   void _onWatchFailed(
@@ -97,6 +100,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       MovementsFailure(
         loadFailureMessage,
         summary: _getPreviousSummary(state),
+        query: _searchQuery,
         filter: switch (state) {
           MovementsReady(:final filter) => filter,
           MovementsFailure(:final filter) => filter,
@@ -272,6 +276,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       MovementsReady(
         _withPending(_confirmedSummary!),
         filter: _currentFilter(),
+        query: _searchQuery,
         isSyncing: true,
       ),
     );
@@ -290,6 +295,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
         MovementsReady(
           _withPending(updated),
           filter: _currentFilter(),
+          query: _searchQuery,
           isSyncing: _pendingEdits.isNotEmpty,
         ),
       );
@@ -301,6 +307,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
           updateFailureMessage,
           summary: _withPending(_confirmedSummary!),
           filter: _currentFilter(),
+          query: _searchQuery,
           isSyncing: _pendingEdits.isNotEmpty,
         ),
       );
@@ -370,7 +377,13 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       if (_pendingEdits.isEmpty) _confirmedSummary = updatedSummary;
 
       // Actualizar los datos sin restablecer el filtro.
-      emit(MovementsReady(updatedSummary, filter: currentFilter()));
+      emit(
+        MovementsReady(
+          updatedSummary,
+          filter: currentFilter(),
+          query: _searchQuery,
+        ),
+      );
     } on Exception {
       if (emit.isDone || generation != _sessionGeneration) return;
 
@@ -381,6 +394,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
           failureMessage,
           summary: availableSummary,
           filter: currentFilter(),
+          query: _searchQuery,
         ),
       );
     }
@@ -415,5 +429,27 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     // - El saldo total.
     // - El indicador isSaving del Reto 2.
     emit(currentState.copyWith(filter: event.filter));
+  }
+
+  void _onSearchChanged(
+    MovementsSearchChanged event,
+    Emitter<MovementsState> emit,
+  ) {
+    final current = state;
+    if (current is MovementsReady) {
+      if (current.query == event.query) return;
+      _searchQuery = event.query;
+      emit(current.copyWith(query: event.query));
+    } else if (current is MovementsFailure && current.summary != null) {
+      _searchQuery = event.query;
+      emit(
+        MovementsReady(
+          current.summary!,
+          filter: current.filter,
+          query: event.query,
+          isSyncing: current.isSyncing,
+        ),
+      );
+    }
   }
 }

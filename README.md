@@ -1565,3 +1565,20 @@ Las pruebas del reto cubren cambio inmediato, indicador, confirmación,
 rollback, ediciones consecutivas, ausencia de duplicados, emisión durante
 una escritura pendiente y cambio de sesión. El stream del repositorio sigue
 alimentando el resumen cuando no hay escrituras pendientes.
+
+### Sesión 06, reto 2: búsqueda y filtros
+
+La búsqueda se realiza en memoria sobre el resumen recibido del repositorio,
+sin consulta adicional a Firestore ni índice nuevo. Coincide parcialmente con
+título o categoría, ignora mayúsculas y espacios repetidos, y se combina con
+los ChoiceChip existentes de Todos, Ingresos y Egresos. Solo se presentan
+movimientos activos; el resumen y el saldo general conservan todos los datos
+del período que entrega el repositorio. Limpiar el campo restaura la lista
+según el filtro de tipo que permanezca seleccionado. Una billetera sin
+movimientos muestra su estado vacío habitual; una búsqueda sin resultados
+muestra un mensaje distinto.
+
+Esta estrategia evita afirmar soporte de subcadenas arbitrarias en Firestore.
+Su costo de filtrado crece con la cantidad de movimientos ya cargados en el
+cliente. Para historiales grandes haría falta paginación o un índice de
+búsqueda específico antes de ampliar el volumen consultado.

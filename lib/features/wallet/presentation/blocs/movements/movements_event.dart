@@ -80,6 +80,16 @@ final class MovementsFilterChanged extends MovementsEvent {
   List<Object?> get props => [filter];
 }
 
+/// Cambia la búsqueda visual sobre los movimientos ya cargados.
+final class MovementsSearchChanged extends MovementsEvent {
+  const MovementsSearchChanged(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
 /// Activa o cancela la observación financiera para la sesión indicada.
 final class MovementsSessionChanged extends MovementsEvent {
   const MovementsSessionChanged(this.uid);
