@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:wallet_unsaac/features/wallet/data/mappers/movement_firestore_mapper.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/month_range.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
@@ -46,6 +47,17 @@ class FirestoreWalletRepository implements WalletRepository {
   Stream<WalletSummary> watchSummary() async* {
     final uid = await _uid();
     yield* _ordered(uid).snapshots().map(_summary);
+  }
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) async* {
+    final uid = await _uid();
+    final range = MonthRange.forMonth(month);
+    final query = _transactions(uid)
+        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(range.start))
+        .where('date', isLessThan: Timestamp.fromDate(range.endExclusive))
+        .orderBy('date', descending: true);
+    yield* query.snapshots().map(_summary);
   }
 
   @override

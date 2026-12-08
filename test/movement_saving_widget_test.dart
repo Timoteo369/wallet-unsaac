@@ -73,6 +73,9 @@ class _DeferredSavingRepository implements WalletRepository {
   Stream<WalletSummary> watchSummary() async* {
     yield await loadSummary();
   }
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) => watchSummary();
 }
 
 void main() {

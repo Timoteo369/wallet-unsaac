@@ -1424,5 +1424,26 @@ inválido. Las capturas y los PDF están fuera de Git.
 - [x] Reglas de propiedad e índice publicados.
 - [x] Pruebas, análisis, APK y verificaciones manuales del taller.
 
-Los tres retos se desarrollarán en ramas separadas y se documentarán tras
-integrarlos.
+### Reto 1: consulta por rango mensual
+
+`watchMonth(DateTime month)` devuelve un stream con los movimientos de
+`[inicioDelMes, inicioDelMesSiguiente)`, ordenados por `date` descendente.
+Los límites conservan la condición UTC o local del `DateTime` recibido; la
+comparación usa instantes, por lo que también cubre diciembre→enero. La
+implementación en memoria filtra y emite cambios relevantes; Firestore aplica
+`date >= start`, `date < end` y `orderBy('date', descending: true)` sobre la
+subcolección del UID autenticado.
+
+Esta consulta filtra y ordena por un solo campo (`date`), así que usa el índice
+automático de un campo; **no requiere un nuevo índice compuesto**. El índice
+`type ASC, date DESC` del taller sigue reservado para una consulta combinada
+por tipo y fecha. Ver [índices de Firestore](https://firebase.google.com/docs/firestore/query-data/index-overview)
+y [orden de consultas](https://firebase.google.com/docs/firestore/query-data/order-limit-data).
+
+Cuatro pruebas nuevas cubren límites inclusivo/exclusivo, salto de año, orden,
+actualizaciones y edición que mueve un registro fuera del mes. La suite en
+`sesion-05-reto-1` aprobó **177/177** pruebas reales y el análisis está limpio.
+La interfaz mensual aún no se conecta a esta API; el alcance del reto es el
+contrato y los dos repositorios.
+
+Los retos 2 y 3 se desarrollarán en ramas separadas desde el taller estable.
