@@ -1488,9 +1488,9 @@ sea el UID de la ruta autenticada; impiden cambiar `createdAt` o `createdBy`
 después de su asignación. El cliente no debe elegir `createdBy`: un UID enviado
 desde un formulario permitiría atribuir una escritura a otra persona.
 
-La integración combina los tres retos y prepara reglas que admiten tanto
-`deletedAt` como los campos de auditoría. Su despliegue requiere autorización;
-hasta entonces siguen vigentes las reglas R2 publicadas.
+La integración combina los tres retos con reglas que admiten tanto
+`deletedAt` como los campos de auditoría. Las reglas integradas se desplegaron
+con autorización al proyecto personal.
 
 ### Integración de S5
 
@@ -1506,5 +1506,32 @@ físico, autoría ajena y fechas de eliminación falsificadas.
 
 La integración local pasó **188/188 pruebas**, `flutter analyze --no-pub` sin
 observaciones y compilación de reglas en modo dry-run. El APK debug compiló con
-el emulador apagado. Las verificaciones remotas de auditoría y reglas combinadas
-quedan pendientes de despliegue autorizado y capturas manuales.
+el emulador apagado. Las capturas privadas posteriores muestran creación,
+edición y borrado lógico del mismo documento, con autoría y fecha de creación
+preservadas. El simulador de Console no permite introducir
+`serverTimestamp()`; las denegaciones de autoría y creación se verifican con
+el emulador local de reglas descrito a continuación.
+
+### Pruebas locales de reglas
+
+`rules-tests/firestore.rules.test.mjs` ejecuta las reglas actuales con
+[Firebase Emulator Suite](https://firebase.google.com/docs/firestore/security/test-rules-emulator)
+y un proyecto `demo-*`. Cubre una creación y actualización válidas con
+`serverTimestamp()`, el rechazo de cambios a `createdBy` y `createdAt`, el
+borrado lógico que preserva autoría y la migración de un documento antiguo.
+Las escrituras se quedan en el emulador; este comando no publica reglas ni
+modifica la base de datos real.
+
+Con Node 24.12+ y JDK 21+ disponibles, desde la raíz del repositorio:
+
+```bash
+npm ci --prefix rules-tests --no-audit --no-fund
+JAVA_TOOL_OPTIONS='-Xmx768m' firebase emulators:exec --only firestore \
+  --project demo-wallet-unsaac-s5-rules 'npm --prefix rules-tests test'
+```
+
+En Arch Linux, si el Java predeterminado es 17 y Android Studio está instalado
+en `/opt/android-studio`, se puede seleccionar su JBR sin abrir el IDE:
+`export JAVA_HOME=/opt/android-studio/jbr` y
+`export PATH="$JAVA_HOME/bin:$PATH"`. La ejecución local de este conjunto
+terminó con **5/5 pruebas aprobadas**; el emulador se detuvo al finalizar.
