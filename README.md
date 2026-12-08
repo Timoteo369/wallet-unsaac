@@ -1,15 +1,18 @@
 
-# Wallet UNSAAC: Sesiones 01, 02 y 03
+# Wallet UNSAAC — Sesiones 01 a 05
 
 Aplicación de finanzas personales desarrollada para el curso **Desarrollo de Software II (IF616BIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas de la Universidad Nacional de San Antonio Abad del Cusco (UNSAAC).
 
-El proyecto integra las funcionalidades de las tres primeras sesiones: personalización de temas y privacidad de importes, gestión de movimientos financieros mediante BLoC, y autenticación de usuarios con Firebase Authentication.
+El proyecto integra temas y privacidad de importes, gestión financiera con BLoC,
+autenticación con Firebase Authentication, navegación protegida con GoRouter y
+persistencia de movimientos con Cloud Firestore.
 
-La Sesión 03 incorpora registro, inicio y cierre de sesión, persistencia de autenticación, control de acceso mediante `AuthGate` y pruebas automatizadas. Las operaciones financieras continúan utilizando un repositorio en memoria.
+La Sesión 05 añade consultas mensuales, borrado lógico y auditoría de
+escrituras. El modo local conserva el repositorio en memoria para pruebas.
 
 **Autor:** Timoteo Quispe Merma
 **Código universitario:** 224874
-**Rama de desarrollo:** `sesion-03`
+**Rama integrada:** `sesion-05`
 
 
 ## 1. Estado del proyecto
@@ -22,17 +25,13 @@ La Sesión 03 incorpora registro, inicio y cierre de sesión, persistencia de au
 | Android Gradle Plugin | 9.3.1 |
 | Kotlin Gradle Plugin | 2.4.20 |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 53 pruebas aprobadas |
-| Pruebas de `MovementsBloc` | 9 aprobadas |
+| `flutter test --no-pub` | 188 pruebas aprobadas |
+| Reglas con Firebase Emulator Suite | 5 pruebas aprobadas |
 | Compilación Android | APK de depuración generado correctamente después de la migración a Material UI |
-| Plataforma utilizada | Android, emulador Pixel 4 |
-| `flutter test` | 121 pruebas aprobadas en la base S3 |
-| Pruebas de `AuthBloc` | 9 aprobadas |
-| Pruebas de validadores | 9 aprobadas |
-| Pruebas del mapper de errores | 12 aprobadas |
-| Pruebas de autenticación de interfaz | 4 aprobadas |
+| Plataforma verificada | Android, emulador Pixel 4 |
 
-La aplicación funciona en modo local utilizando un repositorio en memoria. No requiere conexión con Firebase para ejecutar las funcionalidades financieras de demostración.
+La aplicación usa Firestore cuando Firebase está configurado y conserva un modo
+local en memoria para ejecutar las funcionalidades de demostración sin conexión.
 
 ## 2. Funcionalidades implementadas
 
@@ -133,45 +132,19 @@ lib/
 ├── app.dart
 ├── firebase_options.dart
 ├── core/
-│   ├── config/
-│   │   ├── firebase_bootstrap.dart
-│   │   └── firebase_status.dart
-│   ├── theme/
-│   │   ├── app_theme.dart
-│   │   ├── theme_cubit.dart
-│   │   ├── theme_state.dart
-│   │   ├── theme_storage.dart
-│   │   └── seed_color_picker.dart
-│   └── utils/
-│       └── money.dart
+│   ├── config/      # inicialización Firebase
+│   ├── router/      # GoRouter y protección de rutas
+│   ├── theme/       # apariencia y persistencia
+│   └── utils/       # formato de importes
 └── features/
+    ├── auth/
+    │   ├── data/
+    │   ├── domain/
+    │   └── presentation/
     └── wallet/
-        ├── domain/
-        │   ├── entities/
-        │   │   ├── movement.dart
-        │   │   └── wallet_summary.dart
-        │   └── repositories/
-        │       └── wallet_repository.dart
-        ├── data/
-        │   └── repositories/
-        │       └── in_memory_wallet_repository.dart
-        └── presentation/
-            ├── blocs/
-            │   └── movements/
-            │       ├── movements_bloc.dart
-            │       ├── movements_event.dart
-            │       └── movements_state.dart
-            ├── cubits/
-            │   ├── balance_cubit.dart
-            │   ├── balance_state.dart
-            │   ├── privacy_cubit.dart
-            │   └── privacy_state.dart
-            ├── pages/
-            │   └── wallet_home_page.dart
-            └── widgets/
-                ├── balance_card.dart
-                ├── firebase_status_card.dart
-                └── movement_tile.dart
+        ├── domain/        # Movement, WalletSummary y WalletRepository
+        ├── data/          # mapper, repositorios en memoria y Firestore
+        └── presentation/  # BLoC, cubits, páginas y widgets
 ```
 
 ### Regla de dependencia
@@ -182,11 +155,13 @@ Presentation → Domain ← Data
 
 El dominio define las entidades y los contratos del repositorio.
 
-La capa de datos implementa esos contratos y administra los movimientos en memoria.
+La capa de datos implementa esos contratos y administra los movimientos en
+memoria o en Firestore, según el modo de ejecución.
 
 La capa de presentación utiliza BLoC para transformar eventos en estados que la interfaz pueda representar.
 
-La pantalla no accede directamente a `InMemoryWalletRepository`.
+La pantalla no accede directamente a un repositorio concreto. `GoRouter`
+protege las rutas y los BLoC descartan datos de sesiones anteriores.
 
 ## 6. Gestión de estado con BLoC
 
@@ -243,16 +218,23 @@ Las operaciones de registro, eliminación y vaciado actualizan el resumen financ
 
 ## 7. Repositorio de movimientos
 
-La interfaz `WalletRepository` define cuatro operaciones principales:
+La interfaz `WalletRepository` define lectura reactiva y operaciones de
+movimientos. Sus métodos principales son:
 
 ```dart
 Future<WalletSummary> loadSummary();
+Stream<WalletSummary> watchSummary();
+Stream<WalletSummary> watchMonth(DateTime month);
 Future<WalletSummary> addMovement(Movement movement);
+Future<WalletSummary> updateMovement(Movement movement);
+Future<WalletSummary> softDelete(String movementId);
 Future<WalletSummary> removeMovement(String movementId);
 Future<WalletSummary> clearMovements();
 ```
 
-`InMemoryWalletRepository` implementa estas operaciones utilizando una colección interna de movimientos.
+`InMemoryWalletRepository` y `FirestoreWalletRepository` implementan el mismo
+contrato. La eliminación conserva los documentos y excluye los movimientos
+marcados de los resúmenes.
 
 Cada operación devuelve un nuevo resumen con una lista inmutable.
 
@@ -269,13 +251,16 @@ Al iniciar la aplicación con los datos originales se obtiene:
 | Saldo | S/ 1,274.60 |
 | Movimientos | 7 |
 
-Los movimientos de demostración no se guardan permanentemente. Al reiniciar el proceso de la aplicación, se recuperan los datos iniciales.
+En modo local, los movimientos de demostración no se guardan permanentemente;
+al reiniciar el proceso se recuperan los datos iniciales. Con Firestore, los
+movimientos persisten por UID.
 
 ## 8. Pruebas automatizadas
 
 Se utilizan `flutter_test` y `bloc_test` para verificar el comportamiento de los componentes.
 
-La ejecución completa registró **53 pruebas aprobadas**, sin fallos.
+La ejecución completa de S5 registró **188 pruebas Flutter aprobadas** y
+**5 pruebas locales de reglas** con Firebase Emulator Suite, sin fallos.
 
 ### Pruebas específicas de MovementsBloc
 
@@ -1359,9 +1344,7 @@ requiere además controles propios del servidor.
 - [x] Verificaciones manuales revisadas; evidencias y documentos privados fuera de Git.
 - [x] Uso de IA declarado y resultados reales distinguidos de simulaciones.
 
-La implementación y sus tres retos están integrados localmente en `sesion-04`.
-La publicación requiere autorización del propietario; esta lista no implica
-que los commits locales hayan sido enviados a GitHub.
+La implementación y sus tres retos están integrados en `sesion-04`.
 
 
 ## Sesión 05 — Taller D3: Cloud Firestore
