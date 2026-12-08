@@ -1388,8 +1388,9 @@ subcolección facilita consultas aisladas y reglas por propietario.
 | `date` | Timestamp | fecha del movimiento |
 
 `MovementFirestoreMapper` traduce `DateTime` y `Timestamp`, reconstruye el
-ID documental y tolera campos faltantes al leer. La escritura produce solo
-los cinco campos. Las reglas rechazan escrituras malformadas.
+ID documental y tolera campos faltantes al leer. En el taller D3, la escritura
+producía estos cinco campos; el reto 3 añade metadatos de auditoría. Las reglas
+rechazan escrituras malformadas.
 
 ### Seguridad, índice y caché
 
@@ -1426,3 +1427,25 @@ inválido. Las capturas y los PDF están fuera de Git.
 
 Los tres retos se desarrollarán en ramas separadas y se documentarán tras
 integrarlos.
+
+### Reto 3 de S5: auditoría de escrituras (rama independiente)
+
+Las transacciones nuevas incorporan `createdAt`, `updatedAt` y `createdBy`.
+Firestore genera ambas fechas con `FieldValue.serverTimestamp()` y el UID
+procede de la sesión autenticada. El mapeador lee estos campos opcionales para
+mantener compatibles los documentos D3 antiguos. En una edición normal solo
+se envían los datos financieros y `updatedAt`; `createdAt` y `createdBy`
+permanecen en el documento sin sobrescribirse.
+
+En la primera edición de un documento D3 sin auditoría se añaden los tres
+campos. Su `createdAt` representa **la fecha de migración**, pues la fecha
+histórica de creación no puede recuperarse con certeza. Los documentos con
+metadatos parciales se rechazan en vez de inventar una autoría. Las reglas
+exigen que las fechas nuevas coincidan con la hora del servidor y que el autor
+sea el UID de la ruta autenticada; impiden cambiar `createdAt` o `createdBy`
+después de su asignación. El cliente no debe elegir `createdBy`: un UID enviado
+desde un formulario permitiría atribuir una escritura a otra persona.
+
+Esta rama nació de D3 y sus reglas se mantienen locales hasta integrar los
+retos 1 y 2. Desplegarlas aisladamente reemplazaría las reglas R2 ya publicadas
+y rechazaría documentos con `deletedAt`.

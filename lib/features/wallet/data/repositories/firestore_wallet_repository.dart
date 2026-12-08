@@ -53,16 +53,24 @@ class FirestoreWalletRepository implements WalletRepository {
     final uid = await _uid();
     await _transactions(
       uid,
-    ).doc(movement.id).set(MovementFirestoreMapper.toMap(movement));
+    ).doc(movement.id).set(MovementFirestoreMapper.toCreateMap(movement, uid));
     return _summary(await _ordered(uid).get());
   }
 
   @override
   Future<WalletSummary> updateMovement(Movement movement) async {
     final uid = await _uid();
-    await _transactions(
-      uid,
-    ).doc(movement.id).update(MovementFirestoreMapper.toMap(movement));
+    final reference = _transactions(uid).doc(movement.id);
+    await _firestore.runTransaction((transaction) async {
+      final existing = await transaction.get(reference);
+      if (!existing.exists || existing.data() == null) {
+        throw StateError('No se encontró el movimiento ${movement.id}.');
+      }
+      transaction.update(
+        reference,
+        MovementFirestoreMapper.toUpdateMap(movement, uid, existing.data()!),
+      );
+    });
     return _summary(await _ordered(uid).get());
   }
 

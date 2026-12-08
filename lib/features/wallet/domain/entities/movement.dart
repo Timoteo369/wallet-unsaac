@@ -18,6 +18,9 @@ class Movement extends Equatable {
     required this.amount,
     required this.type,
     required this.date,
+    this.createdAt,
+    this.updatedAt,
+    this.createdBy,
   });
 
   final String id;
@@ -26,6 +29,15 @@ class Movement extends Equatable {
   final double amount;
   final MovementType type;
   final DateTime date;
+
+  /// Fecha de creación registrada por Firestore; ausente en documentos antiguos.
+  final DateTime? createdAt;
+
+  /// Fecha de última escritura registrada por Firestore.
+  final DateTime? updatedAt;
+
+  /// UID del autor original; ausente en documentos anteriores a la auditoría.
+  final String? createdBy;
 
   /// Indica si el movimiento es un ingreso.
   bool get isIncome => type == MovementType.income;
@@ -43,6 +55,9 @@ class Movement extends Equatable {
     double? amount,
     MovementType? type,
     DateTime? date,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? createdBy,
   }) {
     return Movement(
       id: id,
@@ -51,10 +66,23 @@ class Movement extends Equatable {
       amount: amount ?? this.amount,
       type: type ?? this.type,
       date: date ?? this.date,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      createdBy: createdBy ?? this.createdBy,
     );
   }
 
   /// Atributos que participan en la comparación por valor.
   @override
-  List<Object?> get props => [id, title, category, amount, type, date];
+  List<Object?> get props => [
+    id,
+    title,
+    category,
+    amount,
+    type,
+    date,
+    createdAt,
+    updatedAt,
+    createdBy,
+  ];
 }

@@ -11,6 +11,37 @@ abstract final class MovementFirestoreMapper {
     'date': Timestamp.fromDate(movement.date),
   };
 
+  /// La autoría proviene de Auth y las fechas del servidor, no del formulario.
+  static Map<String, Object?> toCreateMap(Movement movement, String uid) => {
+    ...toMap(movement),
+    'createdAt': FieldValue.serverTimestamp(),
+    'updatedAt': FieldValue.serverTimestamp(),
+    'createdBy': uid,
+  };
+
+  /// Conserva autor y fecha originales; migra documentos D3 en su primera edición.
+  static Map<String, Object?> toUpdateMap(
+    Movement movement,
+    String uid,
+    Map<String, dynamic> existing,
+  ) {
+    const auditKeys = ['createdAt', 'updatedAt', 'createdBy'];
+    final existingCount = auditKeys.where(existing.containsKey).length;
+    if (existingCount != 0 && existingCount != auditKeys.length) {
+      throw StateError(
+        'El documento tiene metadatos de auditoría incompletos.',
+      );
+    }
+    return {
+      ...toMap(movement),
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (existingCount == 0) ...{
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': uid,
+      },
+    };
+  }
+
   static Movement fromMap(String id, Map<String, dynamic> data) {
     final rawDate = data['date'];
     final DateTime date = switch (rawDate) {
@@ -23,6 +54,9 @@ abstract final class MovementFirestoreMapper {
     final title = rawTitle is String ? rawTitle.trim() : '';
     final rawCategory = data['category'];
     final rawAmount = data['amount'];
+    final rawCreatedAt = data['createdAt'];
+    final rawUpdatedAt = data['updatedAt'];
+    final rawCreatedBy = data['createdBy'];
     return Movement(
       id: id,
       title: title.isEmpty ? 'Sin título' : title,
@@ -32,6 +66,9 @@ abstract final class MovementFirestoreMapper {
           ? MovementType.income
           : MovementType.expense,
       date: date,
+      createdAt: rawCreatedAt is Timestamp ? rawCreatedAt.toDate() : null,
+      updatedAt: rawUpdatedAt is Timestamp ? rawUpdatedAt.toDate() : null,
+      createdBy: rawCreatedBy is String ? rawCreatedBy : null,
     );
   }
 
