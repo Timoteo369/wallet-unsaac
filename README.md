@@ -1697,7 +1697,7 @@ y la declaración personal de uso de IA para la entrega.
   Se conservaron las 205 anteriores y se agregaron 8 de repositorio, 2 de bloc
   y 2 de tarjeta, más 4 regresiones del panel. Los dobles aíslan los resultados de la disponibilidad de la API.
 
-Los retos de segunda fuente, caché y servicio autenticado quedan pendientes.
+La segunda fuente se desarrolla en una rama independiente. Caché y servicio autenticado quedan pendientes.
 
 ### Ciclo de vida del clima en el panel
 
@@ -1739,3 +1739,71 @@ los registros se conservan en privado fuera de Git.
 Datos meteorológicos de [Open-Meteo](https://open-meteo.com/), con
 [licencia CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Se traduce el código meteorológico a una descripción en español.
+
+## Sesión 07 · Reto 1 — Segunda fuente REST (guía de aplicación, p. 26)
+
+En el panel, después del clima, pulsa **Consultar tipo de cambio**. La tarjeta
+muestra cuántos soles corresponden a un dólar, la fecha de referencia de la
+respuesta y el proveedor. Es una tasa referencial diaria. Las operaciones
+bancarias pueden tener precios de compra y venta distintos. El saldo y los
+importes de la billetera se mantienen en su moneda original.
+
+### Origen, licencia y comprobación
+
+Se eligió [Frankfurter v2](https://frankfurter.dev/) por su acceso HTTPS
+sin clave, el par USD/PEN y la fecha explícita. Usa fuentes institucionales
+y calcula tasas combinadas por defecto. La [documentación del proveedor](https://frankfurter.dev/#faq)
+permite usar estas tasas combinadas incluso comercialmente y agradece la
+atribución. Las cifras individuales de cada institución están sujetas a sus
+propios términos. La [licencia MIT del software](https://github.com/lineofflight/frankfurter/blob/main/LICENSE)
+corresponde al código del servidor. La API limita solicitudes para evitar abuso
+y no establece cupos diarios o mensuales.
+
+```bash
+curl -fsS --max-time 8 https://api.frankfurter.dev/v2/rate/USD/PEN
+```
+
+La fecha procede de `date`, independiente de la hora del dispositivo. El mapeador
+valida el par, la fecha de calendario y una tasa positiva y finita. Se muestran
+cuatro decimales. El valor puede repetir la fecha en días sin nueva publicación.
+
+### Diseño y errores
+
+ApiConfig define el endpoint. FrankfurterRepository usa un cliente HTTP
+inyectable y convierte el JSON con FrankfurterMapper en ExchangeRate.
+ExchangeBloc depende del contrato ExchangeRepository. ExchangePanel está por
+encima de la lista y del consumidor de movimientos. Cierra el cliente y el
+BLoC al desmontarse. Cada fuente tiene su propio estado y sus propias acciones.
+El desplazamiento y los cambios financieros no inician consultas.
+
+Cada intento espera hasta 8 segundos. Los fallos de red, tiempo agotado y
+5xx permiten una segunda petición tras 400 ms. Otros estados HTTP, incluido
+429, y respuestas inválidas pasan directamente a error. Reintentar inicia
+una nueva consulta manual. El BLoC ignora pulsaciones durante la carga.
+
+### Verificación manual en Android confirmada por el estudiante
+
+Las tarjetas comenzaron en estado inicial independiente. Al consultar a demanda
+se vio el indicador de carga. La respuesta coincidió con el JSON de Frankfurter
+`{"date":"2026-12-24","base":"USD","quote":"PEN","rate":3.4895}`.
+Open-Meteo mostró 21.0 °C, llovizna y viento de 7.3 km/h.
+
+Se desconectó globalmente el emulador. La tarjeta de cambio mostró el error
+de Frankfurter y Reintentar, mientras se conservó el clima. Tras restaurar
+la red, el ingreso «Prueba R1 REST» de S/ 20.00 elevó el saldo de S/ 963.90
+a S/ 983.90. Los ingresos acumulados fueron S/ 1,611.90 y los egresos
+S/ 628.00. El error de cambio persistió después de registrar el ingreso.
+Al reintentar sin reiniciar se mostró 3.4890 PEN/USD con referencia 2026-12-24.
+El contraste con JSON corresponde a la primera consulta. El registro financiero
+se comprobó en pantalla. Las capturas permanecen fuera de Git.
+
+La declaración personal de uso de IA queda pendiente de revisión del estudiante.
+
+### Resultados automáticos del reto 1
+
+- flutter pub get completado y flutter analyze --no-pub sin observaciones en 2.6 s.
+- flutter test --no-pub --concurrency=1 con 238 aprobadas y 0 fallidas.
+  Se conservaron 221 y se añadieron 14 con MockClient, una de secuencia
+  del BLoC y dos del panel real. Cubren validación, timeout, red, códigos
+  HTTP, reintentos y conservación de estado frente al desplazamiento y CRUD.
+- flutter build apk --debug --no-pub produjo el APK debug.

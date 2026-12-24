@@ -1,4 +1,5 @@
 abstract final class ApiConfig {
+  static const frankfurterUrl = 'https://api.frankfurter.dev/v2/rate/USD/PEN';
   static const openMeteoBaseUrl = String.fromEnvironment(
     'OPEN_METEO_BASE_URL',
     defaultValue: 'https://api.open-meteo.com',

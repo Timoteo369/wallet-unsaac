@@ -1,3 +1,5 @@
+import 'package:wallet_unsaac/features/exchange/domain/repositories/exchange_repository.dart';
+import 'package:wallet_unsaac/features/exchange/presentation/widgets/exchange_card.dart';
 import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/presentation/widgets/weather_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,9 +45,11 @@ class WalletHomePage extends StatelessWidget {
     required this.firebaseStatus,
     this.user,
     this.weatherRepository,
+    this.exchangeRepository,
   });
 
   final WeatherRepository? weatherRepository;
+  final ExchangeRepository? exchangeRepository;
   final FirebaseStatus firebaseStatus;
 
   /// Usuario autenticado que se mostrará en la billetera.
@@ -132,7 +136,10 @@ class WalletHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return WeatherPanel(
       repository: weatherRepository,
-      child: _buildScaffold(context),
+      child: ExchangePanel(
+        repository: exchangeRepository,
+        child: _buildScaffold(context),
+      ),
     );
   }
 
@@ -884,6 +891,8 @@ class _MovementsView extends StatelessWidget {
           const SizedBox(height: 12),
 
           const WeatherCard(),
+          const SizedBox(height: 12),
+          const ExchangeCard(),
           const SizedBox(height: 16),
           // Estado de conexión con Firebase.
           FirebaseStatusCard(status: firebaseStatus),
