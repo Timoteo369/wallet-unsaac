@@ -1,3 +1,5 @@
+import '../../data/preferences_weather_cache.dart';
+import '../../domain/entities/weather.dart';
 import 'package:http/http.dart' as http;
 import '../../data/repositories/open_meteo_weather_repository.dart';
 import '../../domain/repositories/weather_repository.dart';
@@ -28,17 +30,11 @@ class WeatherCard extends StatelessWidget {
                   child: const Text('Consultar clima'),
                 ),
                 WeatherLoading() => const LinearProgressIndicator(),
-                WeatherReady(:final weather) => Column(
-                  children: [
-                    Text(
-                      '${weather.temperatureC.toStringAsFixed(1)} °C · ${weather.condition}',
-                    ),
-                    Text('Viento: ${weather.windSpeedKmh} km/h'),
-                    TextButton(
-                      onPressed: () => request(const WeatherRequested()),
-                      child: const Text('Actualizar'),
-                    ),
-                  ],
+                WeatherReady(:final weather) => _reading(weather, request),
+                WeatherStale(:final weather, :final reason) => _reading(
+                  weather,
+                  request,
+                  error: reason.message,
                 ),
                 WeatherFailure(:final message) => Column(
                   children: [
@@ -56,6 +52,40 @@ class WeatherCard extends StatelessWidget {
       ),
     ),
   );
+  Widget _reading(
+    Weather weather,
+    void Function(WeatherEvent) request, {
+    String? error,
+  }) {
+    final time = weather.observedAt
+        .toIso8601String()
+        .substring(0, 16)
+        .replaceFirst('T', ' ');
+    return Column(
+      children: [
+        if (error != null) ...[
+          const Text(
+            'Desactualizado · Último clima guardado',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          Text(error),
+        ],
+        Text(
+          '${weather.temperatureC.toStringAsFixed(1)} °C · ${weather.condition}',
+        ),
+        Text('Viento: ${weather.windSpeedKmh} km/h'),
+        Text('Observación: $time (Cusco)'),
+        TextButton(
+          onPressed: () => request(
+            error == null
+                ? const WeatherRequested()
+                : const WeatherRetryRequested(),
+          ),
+          child: Text(error == null ? 'Actualizar' : 'Reintentar'),
+        ),
+      ],
+    );
+  }
 }
 
 /// Limita el cliente y el bloc a la vida del panel financiero.
@@ -70,6 +100,7 @@ class WeatherPanel extends StatelessWidget {
     dispose: (client) => client.close(),
     child: BlocProvider(
       create: (context) => WeatherBloc(
+        cache: PreferencesWeatherCache(),
         repository:
             repository ??
             OpenMeteoWeatherRepository(client: context.read<http.Client>()),

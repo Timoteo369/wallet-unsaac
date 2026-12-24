@@ -23,3 +23,9 @@ final class WeatherFailure extends WeatherState {
   final WeatherFailureReason reason;
   String get message => reason.message;
 }
+
+final class WeatherStale extends WeatherState {
+  const WeatherStale(this.weather, this.reason);
+  final Weather weather;
+  final WeatherFailureReason reason;
+}

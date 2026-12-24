@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wallet_unsaac/features/weather/data/preferences_weather_cache.dart';
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,7 @@ class _PendingWeather extends FakeWeatherRepository {
 }
 
 void main() {
+  setUp(() => SharedPreferencesAsync().remove(PreferencesWeatherCache.key));
   final card = find.byType(WeatherCard);
   Future<void> scroll(WidgetTester tester, bool bottom) async {
     final position = tester
@@ -122,6 +125,38 @@ void main() {
     await scroll(tester, true);
     expect(find.textContaining('Sin conexión'), findsOneWidget);
     expect(repo.calls, 1);
+  });
+
+  testWidgets('El dato desactualizado sobrevive al ingreso y desplazamiento', (
+    tester,
+  ) async {
+    final repo = FakeWeatherRepository();
+    final bloc = await start(tester, repo);
+    repo.offline = true;
+    await tester.ensureVisible(find.text('Actualizar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Actualizar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Desactualizado'), findsOneWidget);
+    await scroll(tester, false);
+    bloc.add(
+      MovementAdded(
+        Movement(
+          id: 'income',
+          title: 'Ingreso',
+          category: 'Trabajo',
+          amount: 50,
+          type: MovementType.income,
+          date: DateTime.now(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect((bloc.state as MovementsReady).summary.balance, 50);
+    await scroll(tester, true);
+    expect(find.textContaining('Desactualizado'), findsOneWidget);
+    expect(find.textContaining('17.0 °C'), findsOneWidget);
+    expect(repo.calls, 2);
   });
 
   testWidgets('Consulta pendiente sobrevive al desplazamiento sin duplicarse', (

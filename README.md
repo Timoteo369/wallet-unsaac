@@ -1697,7 +1697,7 @@ y la declaración personal de uso de IA para la entrega.
   Se conservaron las 205 anteriores y se agregaron 8 de repositorio, 2 de bloc
   y 2 de tarjeta, más 4 regresiones del panel. Los dobles aíslan los resultados de la disponibilidad de la API.
 
-La segunda fuente se desarrolla en una rama independiente. Caché y servicio autenticado quedan pendientes.
+El reto 1 se publicó en sesion-07-reto-1. El reto 2 parte de esa rama. El servicio autenticado queda pendiente.
 
 ### Ciclo de vida del clima en el panel
 
@@ -1709,7 +1709,7 @@ lee el estado actual del mismo WeatherBloc. Al desmontar la página,
 BlocProvider cierra el bloc y RepositoryProvider cierra el cliente HTTP.
 El estado solo vive en memoria durante la vida del panel.
 
-Las cuatro pruebas de weather_panel_test.dart comprueban el desmontaje
+Las cuatro pruebas originales de weather_panel_test.dart comprueban el desmontaje
 real de la tarjeta, el regreso con error o datos, un ingreso de S/ 50
 con error meteorológico y una consulta pendiente que termina una sola vez.
 El APK debug compiló correctamente. El estudiante verificó las evidencias
@@ -1807,3 +1807,75 @@ La declaración personal de uso de IA queda pendiente de revisión del estudiant
   del BLoC y dos del panel real. Cubren validación, timeout, red, códigos
   HTTP, reintentos y conservación de estado frente al desplazamiento y CRUD.
 - flutter build apk --debug --no-pub produjo el APK debug.
+
+## Sesión 07 · Reto 2 — Caché de la última respuesta
+
+### Consigna y criterio
+
+La guía de aplicación (p. 26) permite guardar la última respuesta válida en
+SharedPreferences o en memoria. Pide que ante un fallo de red se vea el último
+dato con la marca «desactualizado», un botón para reintentar, una prueba sin
+red y la explicación de por qué se excluye la clave. El criterio es que el
+usuario distinga el dato actual del recuperado de la caché.
+
+### Decisiones de implementación
+
+Se aplica a Open-Meteo para Cusco. Al pulsar Consultar clima, WeatherBloc
+consulta primero el repositorio HTTP. Tras recibir una entidad válida, guarda
+temperatura, viento, código WMO y hora de observación en una sola entrada de
+SharedPreferencesAsync. PreferencesWeatherCache implementa el contrato
+WeatherCache y vuelve a validar los campos con OpenMeteoMapper al leerlos.
+Una respuesta errónea o inválida conserva el registro anterior.
+
+La clave de API permite acceder a un servicio y no es necesaria para mostrar
+el clima. SharedPreferences almacena preferencias locales que pueden leerse
+en el dispositivo. Se excluyen credenciales, cabeceras, URL, identificadores
+de cuenta y datos financieros. La API pública funciona sin clave.
+
+La guía permite memoria, por lo que persistir entre aperturas es una decisión
+del proyecto. Se guarda una sola observación pública de Cusco en el dispositivo,
+sin vencimiento fijo. La fecha y hora corresponden a la medición del proveedor.
+La antigüedad queda visible aunque la observación sea de otro día. El panel
+empieza con consulta a demanda incluso al volver a abrir la aplicación.
+
+Tras agotar el reintento automático ante desconexión, timeout o 5xx, el BLoC
+busca primero la última lectura válida del panel y después la persistida.
+WeatherStale muestra **Desactualizado · Último clima guardado**, la causa,
+la observación y **Reintentar**. Sin copia válida se muestra el error original.
+Un rechazo de acceso, un recurso ausente o un formato incorrecto mantienen
+su diagnóstico específico. Un fallo de escritura local conserva la lectura
+en memoria mientras el panel permanezca abierto.
+
+Reintentar consulta la red. El éxito sustituye el registro y vuelve a mostrar
+Actualizar sin la marca. WeatherPanel mantiene el BLoC sobre la lista y los
+movimientos. Frankfurter y el registro financiero siguen sus propios flujos.
+
+### Comprobación
+
+Las pruebas usan MockClient y preferencias simuladas. Cubren desconexión con
+y sin copia, reemplazo, corrupción, validación, recuperación manual y el panel
+al desplazarse y registrar un ingreso. Las cinco evidencias se revisaron de forma privada
+en ChatGPT. La declaración personal de uso de IA sigue pendiente de revisión
+del estudiante.
+
+### Resultados manuales del reto 2 en Android
+
+| Evidencia | Resultado |
+| --- | --- |
+| 01 | Open-Meteo devolvió 20.4 °C, llovizna y viento de 7.7 km/h para Cusco, observación del 24/12/2026 a las 14:30. |
+| 02 | Con el emulador desconectado se conservaron los valores y la hora. Se mostraron «Desactualizado · Último clima guardado», el error y Reintentar. |
+| 03 | Tras el procedimiento de cierre y reapertura sin red se vieron los mismos datos desactualizados. La imagen acredita el estado final. El cierre del proceso se describe en el procedimiento. |
+| 04 | Tras recuperar la conexión y reintentar se mostraron 20.6 °C, llovizna, viento de 7.7 km/h y hora 14:30. Desaparecieron la marca y el error, y volvió Actualizar. |
+| 05 | La captura conjunta registra 247 pruebas aprobadas en 1 min 36 s y análisis sin observaciones en 3.9 s. |
+
+La sustitución persistente de la lectura se cubrió mediante pruebas automáticas.
+Quedó sin comprobar manualmente mediante una segunda desconexión.
+
+Resultados del reto 2 con el emulador apagado:
+
+- `flutter analyze --no-pub` sin observaciones en 3.9 s.
+- `flutter test --no-pub --concurrency=1` con 247 aprobadas, 0 fallidas en
+  1 min 36 s. Se mantienen las 238 anteriores y se suman 9.
+- `flutter build apk --debug --no-pub` generó app-debug.apk. Gradle avisó
+  de la futura migración de firebase_core a Kotlin integrado y se detuvo
+  al finalizar la compilación.
