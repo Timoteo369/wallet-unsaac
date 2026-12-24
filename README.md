@@ -1,5 +1,5 @@
 
-# Wallet UNSAAC — Sesiones 01 a 05
+# Wallet UNSAAC — Sesiones 01 a 07
 
 Aplicación de finanzas personales desarrollada para el curso **Desarrollo de Software II (IF616BIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas de la Universidad Nacional de San Antonio Abad del Cusco (UNSAAC).
 
@@ -1697,7 +1697,7 @@ y la declaración personal de uso de IA para la entrega.
   Se conservaron las 205 anteriores y se agregaron 8 de repositorio, 2 de bloc
   y 2 de tarjeta, más 4 regresiones del panel. Los dobles aíslan los resultados de la disponibilidad de la API.
 
-El reto 1 se publicó en sesion-07-reto-1. El reto 2 parte de esa rama. El servicio autenticado queda pendiente.
+El reto 1 se publicó en sesion-07-reto-1. El reto 2 parte de esa rama. El reto 3 integra la verificación autenticada en Ajustes.
 
 ### Ciclo de vida del clima en el panel
 
@@ -1879,3 +1879,137 @@ Resultados del reto 2 con el emulador apagado:
 - `flutter build apk --debug --no-pub` generó app-debug.apk. Gradle avisó
   de la futura migración de firebase_core a Kotlin integrado y se detuvo
   al finalizar la compilación.
+
+## Sesión 07 · Reto 3 — Verificación de acceso autenticado
+
+### Alcance de la guía
+
+La guía de aplicación (p. 26, reto 3) exige una clave inyectada mediante
+`--dart-define`, cabecera `Authorization: Bearer`, mensajes específicos para
+401 y 403, y documentación de restricción y rotación. Se evalúa que la clave
+quede fuera del repositorio y el error de credencial resulte claro. La p. 27
+recoge los criterios transversales de D4, las evidencias y la declaración de IA.
+El texto de estudio (pp. 8, 10–11 y 14–18) y la presentación (pp. 10 y 15–17)
+orientan sobre secretos, reintentos acotados y pruebas.
+
+### Decisiones de implementación
+
+En **Ajustes → Acceso a GitHub**, pulsa **Verificar acceso**. La comprobación
+es voluntaria e independiente de la sesión Firebase, el saldo, el clima y
+USD/PEN. El proveedor y la ubicación de la tarjeta son decisiones del proyecto.
+[GET /user](https://docs.github.com/en/rest/users/users#get-the-authenticated-user)
+requiere autenticación y admite un token personal de permisos granulares
+sin permisos adicionales. La app comprueba un ID positivo y descarta el perfil.
+No almacena la identidad ni la credencial en las preferencias.
+
+SettingsPage es propietaria del cliente HTTP y de AccessBloc, por encima de
+la lista. El BLoC depende de AccessRepository. GithubAccessRepository usa HTTPS,
+host y ruta fijos, GET, Accept de GitHub, User-Agent y autorización Bearer.
+Desactiva redirecciones. El estado inicial espera una acción. Durante la carga
+se ignoran consultas duplicadas. Un éxito muestra «Acceso verificado».
+Se omiten los cuerpos de error y las excepciones originales en la interfaz.
+
+| Resultado | Conducta |
+| --- | --- |
+| Credencial vacía o con espacios de control | Aviso local antes de enviar HTTP |
+| 401 | Credencial inválida o vencida. Renovarla |
+| 403 | Acceso denegado. Revisar permisos y políticas |
+| 403 con cuota agotada o Retry-After, 429 | Esperar a que se restablezca la cuota |
+| Red, timeout o 5xx | Hasta 8 s por intento y un único reintento tras 400 ms |
+| Redirección, otro código o JSON inválido | Error sin repetición automática |
+
+El botón Reintentar acceso inicia una nueva consulta con la configuración
+compilada. Cambiar la clave requiere una nueva compilación.
+
+### Configurar, restringir y rotar
+
+ApiConfig lee GITHUB_TOKEN con String.fromEnvironment. El APK de desarrollo
+por defecto permite comprobar la ausencia de configuración. Para el caso real
+se inyecta GITHUB_TOKEN al compilar por [declaración de Dart](https://dart.dev/libraries/core/environment-declarations)
+con `--dart-define`. Evita el valor literal en el historial del terminal. Flutter
+también admite `--dart-define-from-file` con un archivo temporal privado fuera
+del proyecto para definir la misma variable.
+
+1. En GitHub, Settings → Developer settings → Personal access tokens →
+   Fine-grained tokens, crea una credencial personal para esta práctica,
+   con vencimiento breve, acceso únicamente a repositorios públicos de lectura
+   y sin permisos adicionales de cuenta, organización o escritura.
+2. Usa el token únicamente en una compilación local de confianza. Las variables
+   de compilación pueden extraerse del APK. Evita publicar binarios, capturas
+   de configuración, trazas HTTP o registros de compilación con credenciales.
+   Una aplicación distribuida con secretos privilegiados requiere un servidor
+   que los gestione.
+3. Para rotar de forma programada, crea el reemplazo con restricciones iguales
+   o menores, recompila, verifica el acceso y revoca el anterior en GitHub.
+   Ante exposición, revoca inmediatamente el afectado antes de sustituirlo.
+   Finalizada la práctica, revoca el token, recompila sin él y actualiza
+   la aplicación conservando los datos.
+
+[Administración de tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+y [límites de uso](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
+
+### Verificación
+
+MockClient comprueba el envío de la cabecera y los estados HTTP sin conexión
+a una cuenta. Los tests de BLoC y widget verifican la carga, los mensajes,
+el reintento y la ausencia de información del perfil en pantalla. La revisión visual de las evidencias fue comunicada
+por el estudiante. La declaración personal de uso de IA queda pendiente de
+su revisión.
+
+### Resultados de Android y alcance de las evidencias
+
+| Caso | Resultado y alcance |
+| --- | --- |
+| 01 · Sin clave | «Falta configurar la credencial de GitHub.» y «Reintentar acceso». La validación local evita enviar la petición. |
+| 02 · Servicio real | Compilación personal de 44.7 s con GITHUB_TOKEN inyectado desde un archivo efímero en /dev/shm. Se detuvo Gradle. «Acceso verificado» sin mostrar la credencial ni el perfil. |
+| 03 · Sin red | Se desconectó el emulador. Aparecieron «No se pudo conectar. Comprueba tu conexión.» y «Reintentar acceso». |
+| 04 · Recuperación | Al restablecer la red y reintentar apareció de nuevo «Acceso verificado». |
+| 05 · Revocación | Tras revocar el token temporal en GitHub se observó un 401 real con «Credencial inválida o vencida. Renueva la credencial.» y «Reintentar acceso». |
+| 06 · Pruebas | MockClient simuló 401 y 403 y se comprobó la recuperación manual en las pruebas de tarjeta. Los registros originales respaldan los resultados automáticos siguientes. |
+
+Las capturas de éxito muestran el resultado de la interfaz. La prueba del
+envío de la autorización y del tratamiento de HTTP 200 se hizo con un cliente
+simulado. El caso 403 se verificó exclusivamente con MockClient. La práctica
+de rotación llegó hasta la revocación y el rechazo posterior. La emisión y
+validación de una nueva credencial quedan fuera de la comprobación realizada.
+
+La inyección con `--dart-define` mantiene el valor fuera del código fuente,
+pero una persona con acceso al APK puede extraerlo. En producción conviene
+gestionar credenciales privilegiadas en un backend con acceso restringido,
+auditoría y rotación, y entregar al cliente permisos de corta duración.
+La compilación privada de la práctica se sustituyó en el entorno de desarrollo
+por un APK debug sin credenciales REST.
+
+Resultados automáticos del reto 3, con el emulador apagado y sin secreto real:
+
+- `flutter analyze --no-pub` sin observaciones en 3.8 s.
+- `flutter test --no-pub --concurrency=1` completó 264 pruebas en 1 min 44 s
+  con 0 fallos. Se conservaron las 247 y se sumaron 17 casos del servicio.
+- `flutter build apk --debug --no-pub` produjo el APK de depuración sin clave.
+  Gradle se detuvo al terminar.
+
+### Cierre de la sesión 07 · Matriz de verificación D4
+
+| Parte | Comprobación funcional | Suite acumulada al completar cada parte |
+| --- | --- | ---: |
+| Taller | Open-Meteo para Cusco, JSON a dominio, estados y reintentos. El bloqueo HTTPS simulado permitió verificar la continuidad de Firestore. | 221 |
+| Reto 1 | Frankfurter USD/PEN con fecha de referencia. Se registró un ingreso mientras persistía el error de cambio. | 238 |
+| Reto 2 | SharedPreferencesAsync conservó la observación del clima. Desconexión, lectura marcada como desactualizada y recuperación manual. | 247 |
+| Reto 3 | GitHub GET /user, inyección al compilar, consulta a demanda, desconexión y recuperación, rechazo real tras revocación y 403 simulado. | 264 |
+
+Las tres consultas REST tienen repositorios y BLoC independientes. El CRUD
+financiero usa su propio flujo con Firestore. Los registros externos quedan
+fuera de los cálculos de saldo. Las evidencias privadas se conservan fuera
+del repositorio. La revisión de la declaración de IA corresponde al estudiante.
+
+En la verificación final independiente se ejecutaron en serie flutter clean,
+flutter pub get, flutter analyze --no-pub (sin observaciones en 4.9 s) y
+flutter test --no-pub --concurrency=1 (264 aprobadas y 0 fallidas en 1 min 49 s).
+Estos resultados corresponden a la repetición de cierre. Los tiempos de las
+evidencias originales se mantienen en cada apartado.
+
+El APK debug se generó con `flutter build apk --debug --no-pub` en 95.9 s
+después de limpiar los artefactos locales y recuperar dependencias, sin
+definiciones privadas de GitHub ni de Open-Meteo. Gradle se detuvo al finalizar.
+La instalación de esta recompilación en el dispositivo queda a cargo del
+estudiante. La verificación anterior de acceso real usó la compilación privada.
