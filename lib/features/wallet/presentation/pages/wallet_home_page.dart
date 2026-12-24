@@ -1,3 +1,5 @@
+import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/presentation/widgets/weather_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -36,8 +38,14 @@ import 'package:wallet_unsaac/features/auth/presentation/widgets/edit_display_na
 /// Utiliza MovementsBloc para mostrar y actualizar los movimientos.
 /// La interfaz no accede directamente al repositorio.
 class WalletHomePage extends StatelessWidget {
-  const WalletHomePage({super.key, required this.firebaseStatus, this.user});
+  const WalletHomePage({
+    super.key,
+    required this.firebaseStatus,
+    this.user,
+    this.weatherRepository,
+  });
 
+  final WeatherRepository? weatherRepository;
   final FirebaseStatus firebaseStatus;
 
   /// Usuario autenticado que se mostrará en la billetera.
@@ -122,6 +130,13 @@ class WalletHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return WeatherPanel(
+      repository: weatherRepository,
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -148,7 +163,6 @@ class WalletHomePage extends StatelessWidget {
             icon: const Icon(Icons.palette_outlined),
             onPressed: () {
               final themeCubit = context.read<ThemeCubit>();
-
               showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
@@ -162,30 +176,25 @@ class WalletHomePage extends StatelessWidget {
               );
             },
           ),
-
           // Cambio entre tema claro, oscuro y del sistema.
           BlocBuilder<ThemeCubit, ThemeState>(
             builder: (context, state) {
               final IconData icon;
               final String tooltip;
-
               switch (state.mode) {
                 case ThemeMode.light:
                   icon = Icons.light_mode_outlined;
                   tooltip = 'Tema claro. Cambiar a oscuro';
                   break;
-
                 case ThemeMode.dark:
                   icon = Icons.dark_mode_outlined;
                   tooltip = 'Tema oscuro. Cambiar a sistema';
                   break;
-
                 case ThemeMode.system:
                   icon = Icons.brightness_auto_outlined;
                   tooltip = 'Tema del sistema. Cambiar a claro';
                   break;
               }
-
               return IconButton(
                 key: const Key('theme_cycle_button'),
                 tooltip: tooltip,
@@ -196,7 +205,6 @@ class WalletHomePage extends StatelessWidget {
               );
             },
           ),
-
           // Menú de sesión de usuario.
           PopupMenuButton<String>(
             key: const Key('wallet_account_menu'),
@@ -248,9 +256,7 @@ class WalletHomePage extends StatelessWidget {
                         key: const Key('wallet_profile_name'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-
                       const SizedBox(height: 4),
-
                       Text(
                         user!.email,
                         key: const Key('wallet_profile_email'),
@@ -272,29 +278,22 @@ class WalletHomePage extends StatelessWidget {
               ),
             ],
           ),
-
           const SizedBox(width: 8),
         ],
       ),
-
       // Escuchar los estados del BLoC de movimientos.
-
       // Escuchar los errores y actualizar la interfaz por separado.
       body: BlocConsumer<MovementsBloc, MovementsState>(
         // Escuchar únicamente errores nuevos.
         // Evita presentar repetidamente el mismo mensaje.
         listenWhen: (previous, current) =>
             current is MovementsFailure && previous != current,
-
         listener: (context, state) {
           if (state is! MovementsFailure) return;
-
           // Obtener el gestor de notificaciones de la pantalla.
           final messenger = ScaffoldMessenger.of(context);
-
           // Evitar acumular mensajes anteriores.
           messenger.clearSnackBars();
-
           // Mostrar el error con una acción de reintento.
           messenger.showSnackBar(
             SnackBar(
@@ -306,7 +305,6 @@ class WalletHomePage extends StatelessWidget {
                 onPressed: () {
                   // Ocultar el error anterior.
                   messenger.hideCurrentSnackBar();
-
                   // Solicitar una nueva carga.
                   context.read<MovementsBloc>().add(const MovementsStarted());
                 },
@@ -314,7 +312,6 @@ class WalletHomePage extends StatelessWidget {
             ),
           );
         },
-
         // BlocBuilder se encarga exclusivamente de construir la vista.
         builder: (context, state) {
           return switch (state) {
@@ -322,7 +319,6 @@ class WalletHomePage extends StatelessWidget {
             MovementsInitial() || MovementsLoading() => const Center(
               child: CircularProgressIndicator(),
             ),
-
             // Cuando falla la carga inicial, no hay resumen
             // disponible y se conserva la pantalla de error.
             //
@@ -348,7 +344,6 @@ class WalletHomePage extends StatelessWidget {
                       firebaseStatus: firebaseStatus,
                       user: user,
                     ),
-
             // Estado exitoso: mostrar el resumen financiero.
             MovementsReady(:final summary, :final isSaving, :final isSyncing) =>
               _MovementsView(
@@ -888,6 +883,8 @@ class _MovementsView extends StatelessWidget {
 
           const SizedBox(height: 12),
 
+          const WeatherCard(),
+          const SizedBox(height: 16),
           // Estado de conexión con Firebase.
           FirebaseStatusCard(status: firebaseStatus),
 

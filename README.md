@@ -1623,3 +1623,119 @@ El APK debug compiló y la restauración se verificó en Android y Firestore:
 el ID y la autoría se conservaron, `deletedAt` volvió a `null` y el saldo
 recuperó el importe. Las capturas y registros académicos se conservan fuera
 del repositorio.
+
+## Sesión 07 — Taller REST y manejo de errores (D4)
+
+El panel consulta el clima de Cusco bajo demanda. Después de los movimientos
+y antes del estado de Firebase, «Consultar clima» inicia la petición. Durante
+la carga se muestra progreso y se ignoran solicitudes duplicadas. El éxito
+presenta temperatura, condición, viento y «Actualizar». El error ofrece
+«Reintentar». Ninguna consulta se dispara al construir la pantalla.
+
+### Servicio y arquitectura
+
+Open-Meteo, GET https://api.open-meteo.com/v1/forecast con latitude=-13.5319,
+longitude=-71.9675, current=temperature_2m,wind_speed_10m,weather_code y
+timezone=America/Lima. Se construye la Uri con parámetros y Accept:
+application/json. Para comprobar la estructura desde una terminal:
+
+```bash
+curl -fsS --max-time 8 'https://api.open-meteo.com/v1/forecast?latitude=-13.5319&longitude=-71.9675&current=temperature_2m,wind_speed_10m,weather_code&timezone=America%2FLima'
+```
+
+WeatherPanel crea WeatherBloc y administra el cierre del cliente HTTP.
+Permite inyectar WeatherRepository. OpenMeteoWeatherRepository verifica el
+estado antes de decodificar UTF-8 y JSON. OpenMeteoMapper valida current,
+fecha, temperatura, viento y código WMO y entrega Weather. Así WeatherCard
+solo interpreta estados del bloc. Los movimientos siguen su propio flujo
+con MovementsBloc y Firestore. Un fallo meteorológico se muestra en la tarjeta
+y el usuario puede seguir registrando movimientos.
+
+Cada intento tiene 8 s de límite. Ante fallo de transporte, timeout o HTTP 5xx
+se espera 400 ms antes del único reintento automático. Un 401 indica acceso
+rechazado, un 404 recurso ausente y un JSON inválido respuesta inesperada.
+Estos casos y otros errores desconocidos requieren intervención manual.
+Reintentar inicia una consulta nueva con el mismo límite.
+
+### Configuración y simulación
+
+La URL se fija al compilar. Open-Meteo público funciona sin clave.
+ApiConfig admite OPEN_METEO_API_KEY mediante --dart-define y añade Bearer
+solo si hay valor. Evitar credenciales en Git, capturas y registros. Un valor
+compilado puede extraerse del APK.
+
+```bash
+flutter build apk --debug --no-pub --dart-define=OPEN_METEO_BASE_URL=https://host-invalido.example
+```
+
+Este ejemplo requiere otro APK y simula un host inaccesible. Para recuperar
+la URL se debe reinstalar una compilación normal. Con el APK normal basta
+desactivar Wi-Fi y datos en Android, consultar, comprobar el error, restaurar
+la red y pulsar Reintentar. Esto simula desconexión del dispositivo. Para
+aislar el fallo al servicio se puede bloquear temporalmente solo
+api.open-meteo.com en el DNS de prueba y retirar el bloqueo antes de reintentar.
+Comprobar la sincronización de movimientos con red disponible.
+
+### Lista D4
+
+- [x] Servicio externo, transformación de JSON y estados de carga, éxito y error.
+- [x] Reintento manual y automático acotado.
+- [x] Configuración por --dart-define y separación de Firestore.
+- [x] Procedimiento de simulación de servidor inaccesible documentado.
+- [x] Pruebas con MockClient, repositorio falso, bloc y widget.
+- [x] Evidencias 01 a 12 del taller verificadas por el estudiante (19 PNG privados).
+- [ ] Revisión y confirmación personal de la declaración de IA (guía, p. 27).
+
+Se utilizó Codex para revisar el material, implementar el taller, escribir
+pruebas y ejecutar verificaciones. Quedan pendientes la revisión del estudiante
+y la declaración personal de uso de IA para la entrega.
+
+### Verificación automática del taller
+
+- [x] flutter analyze --no-pub sin observaciones.
+- [x] flutter test --no-pub --concurrency=1 con **221 aprobadas y 0 fallidas**.
+  Se conservaron las 205 anteriores y se agregaron 8 de repositorio, 2 de bloc
+  y 2 de tarjeta, más 4 regresiones del panel. Los dobles aíslan los resultados de la disponibilidad de la API.
+
+Los retos de segunda fuente, caché y servicio autenticado quedan pendientes.
+
+### Ciclo de vida del clima en el panel
+
+Antes, el ListView desmontaba WeatherPanel al alejarse de la tarjeta y
+cerraba el cliente y el bloc. Al regresar se creaba otro WeatherInitial.
+Ahora WalletHomePage coloca WeatherPanel por encima del Scaffold y del
+BlocConsumer de movimientos. La lista reconstruye solo WeatherCard, que
+lee el estado actual del mismo WeatherBloc. Al desmontar la página,
+BlocProvider cierra el bloc y RepositoryProvider cierra el cliente HTTP.
+El estado solo vive en memoria durante la vida del panel.
+
+Las cuatro pruebas de weather_panel_test.dart comprueban el desmontaje
+real de la tarjeta, el regreso con error o datos, un ingreso de S/ 50
+con error meteorológico y una consulta pendiente que termina una sola vez.
+El APK debug compiló correctamente. El estudiante verificó las evidencias
+01 a 06. La evidencia 07 se repitió con la corrección y se logró
+recuperar el clima sin reiniciar la aplicación.
+
+### Cierre del taller D4
+
+El estudiante verificó los estados inicial, carga, éxito, fallo y reintento,
+la conservación del estado al desplazarse y al registrar un ingreso, y la
+recuperación. Para aislar el fallo se rechazó temporalmente con iptables
+el tráfico HTTPS a la IP de Open-Meteo. La regla contabilizó cuatro paquetes
+y Firestore sincronizó los movimientos durante el bloqueo. Al retirar la
+regla volvió a funcionar el clima. Fue una simulación local. Las capturas y
+los registros se conservan en privado fuera de Git.
+
+| Motivo | Mensaje para el usuario |
+| --- | --- |
+| Red | Sin conexión. Revisa tu red e inténtalo de nuevo. |
+| Tiempo agotado | El servicio tardó demasiado. Inténtalo de nuevo. |
+| 401 | El servicio rechazó el acceso. |
+| 404 | No se encontró el recurso solicitado. |
+| 5xx | El servicio externo no está disponible en este momento. |
+| Formato inválido | La respuesta del servicio tiene un formato inesperado. |
+| Otro | Ocurrió un error inesperado al consultar el clima. |
+
+Datos meteorológicos de [Open-Meteo](https://open-meteo.com/), con
+[licencia CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Se traduce el código meteorológico a una descripción en español.
