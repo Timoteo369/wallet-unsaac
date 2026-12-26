@@ -2511,3 +2511,33 @@ el saldo diario y la comparación de egresos. [Método y tabla](docs/informe_ren
 Para 1,000 y 10,000 registros las medianas directas fueron 5.256 y 51.991 ms.
 compute tardó 5.959 y 55.291 ms. Se comprobó equivalencia en memoria.
 Se conserva el cálculo directo hasta medir fluidez en Android físico.
+
+## Sesión 09 · Reto 3 · Escaneo preventivo y cierre local
+
+```bash
+gitleaks git --log-opts=--all --redact=100 .
+gitleaks dir --redact=100 .
+gitleaks git --staged --redact=100 .
+```
+
+Gitleaks 8.24.3 encontró una coincidencia histórica de configuración pública
+Firebase y tres en el directorio correspondientes a la misma clave cliente.
+Los documentos de servicio privados permanecen excluidos. El hallazgo
+de prueba del scanner complementario corresponde a una entrada sintética.
+[Revisión y medidas de respuesta](docs/seguridad.md). No se identificó
+una credencial privilegiada que exigiera rotar o reescribir el historial.
+
+| Etapa S9 | Evidencia técnica |
+| --- | --- |
+| Taller | 332 pruebas, diez nuevas, cobertura de líneas y flujo Android de demostración ejecutado |
+| Reto 1 | 12 pruebas Firestore contra emulador aislado |
+| Reto 2 | Benchmark en Linux, dos cargas y dos caminos equivalentes |
+| Reto 3 | Historial, árbol e índice revisados antes de publicar, APK debug normal con entrada lib/main.dart |
+
+Se mantuvieron los registros fuera de Git. El taller y los retos no acreditan
+por sí solos la sustentación. La captura del Panel en debug no reemplaza la
+medición en modo profile. Se mantienen abiertas la revisión por pares, la
+verificación autorizada de reglas publicadas, el perfilado en hardware físico
+y la declaración personal del estudiante.
+
+Resultado de instalación: APK debug normal compilado en 35.9 s y actualizado mediante ADB con -r en Pixel_4. Se comprobó el paquete y se conservó la fecha de primera instalación. Gradle y AVD detenidos. Las validaciones personales de release y revisión D5 continúan pendientes.

@@ -43,3 +43,41 @@ y flutter test --concurrency=1, contrastar aislamiento de cuentas, privacidad,
 manejo de credenciales y trazas de rendimiento. Para cada uno de tres hallazgos
 registrará prioridad, archivo, reproducción, responsable y nueva verificación.
 Los hallazgos técnicos anteriores pertenecen a la asistencia automatizada.
+
+## Reto 3 · Auditoría local de secretos
+
+Se usó Gitleaks 8.24.3 para Linux x64, obtenido de la distribución oficial
+y verificado con la suma SHA-256 del archivo publicado. Usar un directorio
+privado nuevo fuera de Git, con la herramienta en PATH. Los códigos 0 y 1
+significan sin detecciones y con detecciones para revisión, respectivamente.
+Otro código indica error de la herramienta. Ejecutar cada paso y revisar su salida.
+
+```bash
+out=$(mktemp -d ../revision-s09-XXXXXX)
+git for-each-ref --format='%(refname)' refs/heads refs/remotes > "$out/refs.txt"
+gitleaks git --log-opts=--all --redact=100 --report-format=json --report-path="$out/historia.json" .
+gitleaks dir --redact=100 --report-format=json --report-path="$out/arbol.json" .
+gitleaks git --staged --redact=100 --report-format=json --report-path="$out/indice.json" .
+```
+
+Se complementó con un verificador preventivo local de patrones de claves
+privadas, tokens de proveedores, URL con contraseña, cabeceras y literales
+durante las cuatro publicaciones. Se contrastaron hallazgos por tipo y archivo.
+No se suprimieron reglas. La inspección cubre las referencias Git disponibles,
+el contenido del proyecto y el diff preparado. No garantiza detectar secretos
+fragmentados, formatos desconocidos ni objetos remotos ausentes del clon.
+
+| Clasificación | Resultado y decisión |
+| --- | --- |
+| Credencial privada | No se identificó una credencial privada real en los hallazgos examinados. |
+| Configuración pública | El historial produjo una alerta de clave cliente Google en lib/firebase_options.dart. La inspección de directorio encontró la misma configuración ahí, en la configuración nativa Android ignorada y en un artefacto local de Flutter. Se comprobó su coincidencia sin mostrar valores. |
+| Datos de prueba | La entrada sintética de acceso en test/session09_test.dart activó el detector preventivo de literales. Solo se entrega al mock. |
+| Falsos positivos | La configuración cliente sí coincide con el patrón de clave de Google. Clasificarla como secreto administrativo sería incorrecto. El dato simulado de autenticación sí es un falso positivo de credencial operativa. |
+
+La configuración Firebase identifica un proyecto y requiere reglas, restricciones
+de API, control de cuota y revisión del paquete Android y firma. El titular debe
+comprobar estos controles antes de distribuir. Si se evidencia un secreto o uso
+indebido, detener publicación, revocar o restringir en origen, sustituir,
+comprobar el rechazo anterior y revisar auditoría. No incluir el valor en
+incidencias. Reescribir historial requiere coordinación y autorización específica.
+No se rotaron claves ni se alteró producción.
