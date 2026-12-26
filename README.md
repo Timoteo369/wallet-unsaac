@@ -2417,3 +2417,64 @@ Guardar un archivo requiere una acción posterior del usuario.
 Se mantienen fuera de Git los registros y las imágenes privadas. La medición
 en dispositivo físico, la sustentación E3 y la revisión personal de la
 declaración de IA siguen pendientes.
+
+## Sesión 09 · Taller de pruebas, rendimiento y seguridad (D5)
+
+La guía de aplicación (pp. 6–16 y 18) organiza 16 pasos. La base publicada
+de S8 pasó de 322 a **332 pruebas de anfitrión**. Las 89 del ejemplo pertenecen
+al repositorio de clase. La guía de 21 páginas y el texto de 23 se pudieron
+consultar. La presentación local tiene referencias PDF dañadas y se requiere
+una copia legible para contrastarla.
+
+1. Se comprobó el punto de partida sesion-08-reto-3 y su referencia publicada.
+2. Se mantuvo bloc_test y se añadieron mocktail e integration_test del SDK.
+3. AuthBloc: acceso correcto, credenciales rechazadas, restauración por flujo
+   y salida, comprobando llamadas al repositorio.
+4. WeatherBloc: éxito y timeout de dominio sin copia previa. Se mantienen las
+   regresiones de caché, reintento HTTP y privacidad.
+5. Filtro vacío, saldo negativo, mensajes de todos los motivos y mensaje
+   de red preservado. Estos casos usan datos aislados.
+6. Se ejecutaron flutter analyze --no-pub y flutter test --no-pub --coverage
+   --concurrency=1 (332 aprobadas, 0 fallidas).
+7. Flujo Android real en Pixel_4 debug. WalletApp recibe identidad de prueba,
+   un ingreso sintético de S/ 50 en memoria y Firebase sin configurar.
+   Se inició sesión por formulario, se accedió a Billetera y se abrió Panel
+   para localizar y desplazar a PieChart y BarChart. Flutter Drive informó
+   éxito. La validación de credenciales reales en Firebase queda fuera del caso.
+   Utilizar un AVD de práctica. Nunca distribuir el APK del flujo de prueba.
+8. [Cobertura](docs/cobertura.md): 2,728 de 3,105 líneas (87.86 %).
+9. [Informe de rendimiento](docs/informe_rendimiento.md): limitación del AVD
+   y protocolo para equipo físico. Falta recoger capturas de DevTools.
+10. Se revisaron selectores, listas y coste sin introducir optimizaciones sin medir.
+11. [Seguridad](docs/seguridad.md): controles y límites de la inspección local.
+12. Ofuscación, custodia de símbolos y límites documentados en seguridad.
+13. Se registró el flujo de perfilado y los datos que faltan.
+14. Pendiente la revisión por un par humano con la lista de seguridad.
+15. Se documentaron resultados y tres hallazgos priorizados. Los registros
+    privados se conservan en ../evidencias_sesion_09/taller/.
+16. D5 técnico parcial hasta obtener la revisión y medición pendientes. La
+    declaración de IA corresponde al estudiante. Codex asistió en la lectura,
+    implementación, pruebas, ejecución y redacción. No se atribuye al estudiante
+    la ejecución automatizada ni la revisión por pares.
+
+### Reproducción con memoria limitada
+
+Con el emulador apagado, desde el repositorio:
+
+```bash
+flutter pub get
+flutter analyze --no-pub
+flutter test --no-pub --coverage --concurrency=1
+flutter build apk --debug --no-pub -t integration_test/app_test.dart
+(cd android && ./gradlew --stop)
+```
+
+Arranca el dispositivo de pruebas, verifica su nombre y adapta el serial.
+El controlador mantiene la instalación para evitar desinstalar al salir.
+
+```bash
+flutter drive --debug --no-pub -d emulator-5554 --keep-app-running --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart
+```
+
+Apaga el AVD antes de recompilar la aplicación normal con
+`flutter build apk --debug --no-pub -t lib/main.dart`. Detén Gradle al terminar.
