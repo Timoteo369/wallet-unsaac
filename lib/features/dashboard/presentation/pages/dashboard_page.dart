@@ -177,6 +177,8 @@ class _PanelState extends State<_Panel> {
                 ],
               ),
               _Overview(data: result, hidden: hidden),
+              if (!hidden && result.comparison != null)
+                _ExpenseChange(comparison: result.comparison!),
               const SizedBox(height: 16),
               if (hidden)
                 Center(
@@ -322,6 +324,57 @@ class _Overview extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ExpenseChange extends StatelessWidget {
+  const _ExpenseChange({required this.comparison});
+  final ExpenseComparison comparison;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = comparison.percentage;
+    final colors = Theme.of(context).colorScheme;
+    final current = comparison.month;
+    final previous = comparison.previousMonth;
+    String label(DateTime day) =>
+        '${day.month.toString().padLeft(2, '0')}/${day.year}';
+    final up = change != null && change > 0;
+    final down = change != null && change < 0;
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      child: ListTile(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Variación de egresos'),
+            Text(
+              change == null
+                  ? 'Sin base de comparación'
+                  : '${up ? '+' : ''}${change.toStringAsFixed(2)} %',
+              key: const Key('expense_change'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ],
+        ),
+        subtitle: Text(
+          'Mes filtrado ${label(current)} frente a ${label(previous)} completo\n${MoneyFormat.soles(comparison.currentCents / 100)} frente a ${MoneyFormat.soles(comparison.previousCents / 100)}',
+        ),
+        leading: Icon(
+          up
+              ? Icons.arrow_upward
+              : down
+              ? Icons.arrow_downward
+              : Icons.remove,
+          color: up
+              ? colors.error
+              : down
+              ? colors.primary
+              : colors.onSurfaceVariant,
+        ),
+        isThreeLine: true,
       ),
     );
   }

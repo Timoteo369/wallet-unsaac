@@ -247,4 +247,43 @@ void main() {
       },
     );
   });
+
+  for (final (before, now, expected) in [
+    (100, 120, 20.0),
+    (100, 70, -30.0),
+    (100, 100, 0.0),
+    (100, 0, -100.0),
+    (0, 30, null),
+    (0, 0, 0.0),
+  ]) {
+    test('Variación de egresos de $before a $now con cambio de año', () {
+      final summary = WalletSummary(
+        movements: [
+          if (before > 0)
+            _entry('Mes previo', before.toDouble(), DateTime(2025, 12, 31)),
+          if (now > 0)
+            _entry('Mes actual', now.toDouble(), DateTime(2026, 1, 3)),
+          _entry('Ingreso', 50, DateTime(2026), income: true),
+          _entry('Papelera', 99, DateTime(2025, 12), deleted: true),
+          _entry('Después', 100, DateTime(2026, 1, 6)),
+        ],
+      );
+      final data = DashboardCalculator.build(
+        summary,
+        filter: DashboardFilter(from: DateTime(2026), to: DateTime(2026, 1, 5)),
+      );
+      expect(data.comparison!.percentage, expected);
+      expect(data.expenses, now);
+      expect(data.comparison!.previousMonth, DateTime(2025, 12));
+    });
+  }
+  test('El filtro de ingresos omite la comparación', () {
+    expect(
+      DashboardCalculator.build(
+        sample,
+        filter: const DashboardFilter(type: MovementType.income),
+      ).comparison,
+      isNull,
+    );
+  });
 }

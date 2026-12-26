@@ -594,4 +594,49 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('La comparación respeta fechas, privacidad y tipo', (t) async {
+    await route(t, '/dashboard');
+    await tap(t, 'dashboard_range');
+    Navigator.of(
+      t.element(find.byType(DateRangePickerDialog)),
+    ).pop(DateTimeRange(start: DateTime(2026, 2), end: DateTime(2026, 2, 28)));
+    await t.pumpAndSettle();
+    expect(find.text('Sin base de comparación'), findsOneWidget);
+    await t.tap(find.byTooltip('Ocultar importes'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('expense_change')), findsNothing);
+    await t.tap(find.byTooltip('Mostrar importes'));
+    await t.pumpAndSettle();
+    await tap(t, 'dashboard_filter_income');
+    expect(find.byKey(const Key('expense_change')), findsNothing);
+  });
+  for (final (value, percent, icon) in [
+    (120, '+20.00 %', Icons.arrow_upward),
+    (70, '-30.00 %', Icons.arrow_downward),
+    (100, '0.00 %', Icons.remove),
+  ]) {
+    testWidgets('Variación $percent con flecha y base anterior', (t) async {
+      final now = DateTime.now();
+      await panel(
+        t,
+        InMemoryWalletRepository(
+          latency: Duration.zero,
+          movements: [
+            sample.last.copyWith(
+              date: DateTime(now.year, now.month - 1),
+              amount: 100,
+            ),
+            sample.last.copyWith(
+              date: DateTime(now.year, now.month),
+              amount: value.toDouble(),
+            ),
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text(percent), findsOneWidget);
+      expect(find.byIcon(icon), findsWidgets);
+    });
+  }
 }

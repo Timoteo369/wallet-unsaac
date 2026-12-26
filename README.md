@@ -2296,3 +2296,49 @@ La toma 02b sustituye a 02 y muestra la línea corregida. La incidencia de
 PageStorage se validó por regresión automática. No se confirmó la repetición
 manual específica del fallo. La evidencia 13 respalda las 305 pruebas y el análisis.
 La revisión personal de IA sigue pendiente.
+
+## Sesión 08 · Reto 2 — Comparación con el mes anterior
+
+La guía de aplicación, p. 26, pide calcular el cambio porcentual de egresos,
+mostrar dirección y porcentaje, manejar la base cero y probar el cálculo.
+
+En Panel, **Variación de egresos** compara el mes de la fecha final del
+filtro (el actual si no hay rango) con el mes calendario inmediatamente
+anterior. El importe de referencia considera ese mes completo, aun cuando
+quede fuera del rango. El numerador toma únicamente los egresos activos
+del mes de referencia incluidos en la selección. Si eliges parte de un mes,
+la comparación es parcial frente al mes previo completo. Las dos fechas y
+los dos importes se muestran en orden actual y anterior. Los totales y las
+gráficas conservan el intervalo completo seleccionado.
+
+DashboardCalculator aprovecha el resumen de MovementsBloc y acumula céntimos
+sin iniciar lecturas adicionales. ExpenseComparison calcula
+100 × (egreso actual − egreso anterior) / egreso anterior. Por ejemplo, de
+100 a 120 se muestra ↑ +20.00 %, de 100 a 70 se muestra ↓ -30.00 % y de
+100 a cero resulta -100.00 %. Para valores iguales aparece una raya con
+0.00 %, incluso con ambos en cero por convención. Con base cero y gasto
+positivo aparece «Sin base de comparación». La tarjeta se oculta en
+privacidad, con solo ingresos o sin movimientos. Los colores proceden del tema.
+
+Las pruebas de dominio comprueban cambios de año, papelera, límites, base
+cero y filtros. Las de interfaz cubren flechas, privacidad y selección de
+fechas. La revisión visual y la declaración personal de IA quedan pendientes.
+
+### Comprobaciones locales del reto 2
+
+- Análisis limpio en 4.3 s. Suite completa secuencial: 316 aprobadas y 0
+  fallidas en 2 min 16 s (305 conservadas y 11 nuevas). git diff --check limpio.
+- APK debug generado en 45.8 s sin credenciales REST privadas. Gradle detenido.
+  Se actualizó Pixel_4 mediante ADB con -r y se conservó la primera instalación.
+  El AVD se apagó después de comprobar el paquete. Las capturas aún corresponden
+  al estudiante. Registros privados en ../evidencias_sesion_08/reto_2/.
+
+### Cierre visual del reto 2
+
+01 y 02: diciembre 2026 registró S/ 628.00 frente a noviembre con S/ 0.00,
+sin división por cero. 03: el 01/01/2027 sin egresos frente a diciembre completo
+mostró -100.00 %. Faltaron datos para 04, el aumento de +20 % se comprobó
+automáticamente. 05: solo ingresos ocultó la comparación. 06: privacidad
+ocultó importes, comparación y gráficas. 07: se mantuvo el rango en tema claro.
+08: noviembre vacío mostró ceros sin gráficas. 09: 316 aprobadas, análisis
+limpio en 4.3 s y compilación exitosa en 45.8 s.

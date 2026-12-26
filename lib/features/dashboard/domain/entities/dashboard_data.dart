@@ -57,6 +57,24 @@ final class DailyBalance {
   final double balance;
 }
 
+final class ExpenseComparison {
+  const ExpenseComparison(
+    this.month,
+    this.previousMonth,
+    this.currentCents,
+    this.previousCents,
+  );
+  final DateTime month;
+  final DateTime previousMonth;
+  final int currentCents;
+  final int previousCents;
+
+  double? get percentage {
+    if (previousCents == 0) return currentCents == 0 ? 0 : null;
+    return (currentCents - previousCents) * 100 / previousCents;
+  }
+}
+
 final class DashboardData {
   const DashboardData({
     required this.income,
@@ -65,6 +83,7 @@ final class DashboardData {
     required this.byCategory,
     required this.byMonth,
     required this.byDay,
+    required this.comparison,
   });
 
   final double income;
@@ -73,6 +92,7 @@ final class DashboardData {
   final List<CategoryTotal> byCategory;
   final List<MonthlyTotal> byMonth;
   final List<DailyBalance> byDay;
+  final ExpenseComparison? comparison;
   double get balance => income - expenses;
   bool get isEmpty => movementCount == 0;
 
@@ -94,6 +114,7 @@ abstract final class DashboardCalculator {
   static DashboardData build(
     WalletSummary summary, {
     DashboardFilter filter = const DashboardFilter(),
+    DateTime? today,
   }) {
     final from = filter.from;
     final to = filter.to;
@@ -102,6 +123,12 @@ abstract final class DashboardCalculator {
         : DateTime(from.year, from.month, from.day);
     // El límite exclusivo evita depender de la precisión del último instante.
     final end = to == null ? null : DateTime(to.year, to.month, to.day + 1);
+    final reference = to ?? today ?? DateTime.now();
+    final monthStart = DateTime(reference.year, reference.month);
+    final nextMonth = DateTime(reference.year, reference.month + 1);
+    final priorStart = DateTime(reference.year, reference.month - 1);
+    var previousCents = 0;
+    var currentCents = 0;
     final categories = <String, ({int total, int count})>{};
     final months = <DateTime, ({int income, int expenses})>{};
     final dailyNet = <DateTime, int>{};
@@ -114,6 +141,12 @@ abstract final class DashboardCalculator {
         continue;
       }
       final date = movement.date.toLocal();
+      // La base es el mes anterior completo, incluso fuera del filtro.
+      if (!movement.isIncome &&
+          !date.isBefore(priorStart) &&
+          date.isBefore(monthStart)) {
+        previousCents += (movement.amount * 100).round();
+      }
       if (start != null && date.isBefore(start)) continue;
       if (end != null && !date.isBefore(end)) continue;
 
@@ -125,6 +158,9 @@ abstract final class DashboardCalculator {
       dailyNet[day] = (dailyNet[day] ?? 0) + received - spent;
       income += received;
       expenses += spent;
+      if (!date.isBefore(monthStart) && date.isBefore(nextMonth)) {
+        currentCents += spent;
+      }
       count++;
       final name = movement.category;
       final category = categories[name] ?? (total: 0, count: 0);
@@ -168,6 +204,14 @@ abstract final class DashboardCalculator {
       movementCount: count,
       byCategory: List.unmodifiable(totals),
       byDay: List.unmodifiable(series),
+      comparison: filter.type == MovementType.income || count == 0
+          ? null
+          : ExpenseComparison(
+              monthStart,
+              priorStart,
+              currentCents,
+              previousCents,
+            ),
       byMonth: List.unmodifiable([
         for (final date in dates)
           MonthlyTotal(
