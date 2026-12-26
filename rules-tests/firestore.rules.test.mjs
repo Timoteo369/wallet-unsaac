@@ -210,3 +210,33 @@ test('aísla usuarios y rechaza monto, tipo y campo extra inválidos', async () 
   await assertFails(document.update({ type: 'other', updatedAt: serverTimestamp() }));
   await assertFails(document.update({ unexpected: true, updatedAt: serverTimestamp() }));
 });
+
+test('S9: propietario lee su transacción y otra cuenta no puede leerla', async () => {
+  await assertSucceeds(ownerDocument().set(validDocument()));
+  const own = await assertSucceeds(ownerDocument().get({source: 'server'}));
+  assert.equal(own.data().amount, 10);
+  const other = environment.authenticatedContext('other-user').firestore();
+  await assertFails(other.doc(path).get({source: 'server'}));
+});
+
+test('S9: sin autenticación no hay lectura ni escritura', async () => {
+  await assertSucceeds(ownerDocument().set(validDocument()));
+  const guest = environment.unauthenticatedContext().firestore().doc(path);
+  await assertFails(guest.get({source: 'server'}));
+  await assertFails(guest.set(validDocument()));
+});
+
+test('S9: rechaza tipos incorrectos y fechas sin timestamp', async () => {
+  for (const invalid of [{amount: '10'}, {date: '2026-12-08'}, {title: false}, {category: 5}]) {
+    await assertFails(ownerDocument().set({...validDocument(), ...invalid}));
+  }
+});
+
+test('S9: una cuenta no puede listar ni escribir en otra ruta', async () => {
+  await assertSucceeds(ownerDocument().set(validDocument()));
+  const other = environment.authenticatedContext('other-user').firestore();
+  await assertFails(other.collection('users/' + uid + '/transactions').get({source: 'server'}));
+  await assertFails(other.doc(path).update({amount: 22, updatedAt: serverTimestamp()}));
+  const own = await assertSucceeds(ownerDocument().get({source:'server'}));
+  assert.equal(own.data().amount, 10);
+});

@@ -2478,3 +2478,27 @@ flutter drive --debug --no-pub -d emulator-5554 --keep-app-running --use-applica
 
 Apaga el AVD antes de recompilar la aplicación normal con
 `flutter build apk --debug --no-pub -t lib/main.dart`. Detén Gradle al terminar.
+
+## Sesión 09 · Reto 1 · Reglas aisladas
+
+Se reutiliza rules-tests de S5/S6. Requiere Node compatible con el bloqueo
+npm, firebase-tools, JDK 21 o superior, @firebase/rules-unit-testing y puerto
+local 8080 libre. En Arch el JDK 17 de consola fue rechazado. Se usó el
+runtime incluido con Android Studio sin iniciar el IDE ni cambiar Java global.
+
+```bash
+export JAVA_HOME=/opt/android-studio/jbr
+export PATH="$JAVA_HOME/bin:$PATH"
+npm ci --prefix rules-tests
+JAVA_TOOL_OPTIONS=-Xmx768m firebase emulators:exec --only firestore --project demo-wallet-unsaac-s5-rules 'npm --prefix rules-tests test'
+```
+
+Si node_modules ya está instalado con el lock vigente basta ejecutar la última
+línea con el JDK indicado. Se ejecutaron 12 casos con éxito, 0 fallos y
+apagado controlado del emulador Firestore. Los ocho casos previos de auditoría,
+papelera y validación se complementan con lectura propia frente a lectura
+ajena, acceso anónimo, tipos inválidos y listado y modificación entre cuentas.
+Las lecturas fuerzan origen servidor del emulador. Solo se usa el proyecto demo.
+La comprobación manual anterior observó el flujo de la interfaz y sincronización.
+Ahora se reproducen permisos negativos con identidades sintéticas y reglas
+locales. Queda pendiente el cotejo de reglas desplegadas. No hubo despliegue.
