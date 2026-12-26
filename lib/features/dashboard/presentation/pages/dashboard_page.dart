@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import '../../data/dashboard_csv.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
@@ -72,6 +74,48 @@ class _PanelState extends State<_Panel> {
       filter = next;
       _calculate();
     });
+  }
+
+  Future<void> _copyCsv(DashboardData summary) async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('¿Copiar resumen CSV?'),
+        content: const Text(
+          'Se copiarán categorías y totales en soles de los filtros activos. Otras aplicaciones pueden leer el portapapeles.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Copiar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        approved != true ||
+        context.read<PrivacyCubit>().state.isHidden ||
+        data != summary) {
+      return;
+    }
+    String notice;
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: DashboardCsv.encode(summary)),
+      );
+      notice = 'Resumen CSV copiado';
+    } on Exception {
+      notice = 'No se pudo copiar el resumen. Vuelve a intentarlo.';
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(notice)));
+    }
   }
 
   Future<void> _selectDates() async {
@@ -177,6 +221,16 @@ class _PanelState extends State<_Panel> {
                 ],
               ),
               _Overview(data: result, hidden: hidden),
+              if (!hidden && !result.isEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const Key('dashboard_csv'),
+                    icon: const Icon(Icons.content_copy_outlined),
+                    label: const Text('Copiar resumen CSV'),
+                    onPressed: () => _copyCsv(result),
+                  ),
+                ),
               if (!hidden && result.comparison != null)
                 _ExpenseChange(comparison: result.comparison!),
               const SizedBox(height: 16),

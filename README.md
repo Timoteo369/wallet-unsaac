@@ -2215,10 +2215,7 @@ se puede desplazar horizontalmente si excede el ancho. En períodos vacíos se
 conservan los indicadores en cero y el aviso del taller. Al ocultar importes
 se retiran también la línea y sus valores interactivos.
 
-La validación visual en Pixel_4, el rendimiento en dispositivo físico y
-la declaración personal de uso de IA quedan pendientes. Se preserva el
-historial de la revisión anterior. El reto permanece local hasta la revisión
-del estudiante.
+El estudiante completó la revisión visual de la línea. Permanecen pendientes el rendimiento en dispositivo físico y la declaración personal de IA.
 
 ### Validación automática de la línea de saldo
 
@@ -2269,8 +2266,7 @@ de la etiqueta emergente y se ajusta dentro del área en ambas direcciones.
 El ajuste modifica dashboard_charts.dart y dashboard_page_test.dart, además
 del README y el registro privado. El dominio, los filtros y la suscripción
 compartida del reto mantienen su comportamiento. Las capturas originales
-documentan la versión anterior. El resultado visual del ajuste en Android
-sigue pendiente de revisión personal.
+documentan el recorrido. La toma 02b corresponde al ajuste visual revisado en Android.
 
 | Comprobación local del ajuste | Resultado |
 | --- | --- |
@@ -2279,7 +2275,7 @@ sigue pendiente de revisión personal.
 | Cobertura añadida | Colisión de estado, cierre único, tres cierres, cero, negativos, signos mixtos y 45 días a 360 píxeles lógicos |
 | APK debug | Compilación sin credenciales REST privadas en 29.1 s. Gradle detenido antes del arranque del AVD |
 
-La publicación del reto 1 queda pendiente de la autorización del estudiante.
+El reto 1 se publicó en sesion-08-reto-1.
 
 ### Cierre visual del reto 1 (revisión del estudiante)
 
@@ -2322,7 +2318,7 @@ privacidad, con solo ingresos o sin movimientos. Los colores proceden del tema.
 
 Las pruebas de dominio comprueban cambios de año, papelera, límites, base
 cero y filtros. Las de interfaz cubren flechas, privacidad y selección de
-fechas. La revisión visual y la declaración personal de IA quedan pendientes.
+fechas. El estudiante confirmó la revisión visual. La declaración personal de IA queda pendiente.
 
 ### Comprobaciones locales del reto 2
 
@@ -2342,3 +2338,82 @@ automáticamente. 05: solo ingresos ocultó la comparación. 06: privacidad
 ocultó importes, comparación y gráficas. 07: se mantuvo el rango en tema claro.
 08: noviembre vacío mostró ceros sin gráficas. 09: 316 aprobadas, análisis
 limpio en 4.3 s y compilación exitosa en 45.8 s.
+
+## Sesión 08 · Reto 3 — Exportar el resumen a CSV
+
+Guía de aplicación, p. 26. En Panel, **Copiar resumen CSV** solicita
+confirmación antes de reemplazar el portapapeles del sistema. Cancelar deja
+el contenido anterior intacto. Se eligió la alternativa de copia que permite
+la guía para evitar una dependencia adicional y archivos financieros residuales.
+No requiere permisos de almacenamiento.
+
+DashboardCalculator prepara los totales del resumen activo con los filtros
+de tipo y fecha. El botón usa el mismo DashboardData que reciben los gráficos.
+DashboardCsv transforma byCategory, no los sectores agrupados, en dos columnas
+Categoría y Total. Todos suma ingresos y egresos por volumen, con importes
+positivos. Para exportar solo gastos selecciona Egresos. El CSV usa coma,
+punto decimal, dos decimales en soles sin símbolo monetario y registros CRLF.
+Los nombres se entrecomillan, las comillas se duplican y las categorías que
+podrían interpretarse como fórmulas reciben un apóstrofo inicial defensivo.
+La copia es texto. Para crear un archivo, pega en un editor privado y guarda
+en UTF-8 con extensión .csv. Al importarlo usa la coma como separador y el
+punto decimal. Algunos editores adaptan los saltos de línea o el apóstrofo.
+
+El BlocSelector y MovementsBloc siguen suministrando el resumen. No hay
+consultas adicionales ni cambios de datos. La aplicación omite el botón en
+privacidad, vacío, carga y error. Si cambia el resumen antes de confirmar,
+se cancela la copia. La confirmación y los mensajes usan el tema de la app.
+
+Solo se incluyen nombres de categoría y sumas. Deben excluirse identificadores
+personales y de documentos, cuentas, usuarios, conceptos de operaciones,
+fechas individuales, registros de papelera, datos de auditoría, tokens,
+credenciales y respuestas REST. Las categorías introducidas por el usuario
+pueden contener datos privados. Revísalas antes de copiar. Otras aplicaciones
+o el historial del sistema pueden leer la copia. Activar privacidad después
+de copiar no elimina el contenido anterior. Reemplázalo al terminar con texto
+inocuo y revisa el historial de portapapeles y sincronización del anfitrión.
+
+El estudiante confirmó la revisión visual. La declaración personal de IA queda pendiente.
+
+### Validación automática del reto 3
+
+Se ejecutaron flutter pub get, formato de los cuatro archivos Dart cambiados,
+git diff --check y análisis estático sin observaciones en 3.3 s. Con concurrencia
+1 se aprobaron las 316 pruebas anteriores más 4 de formato y 2 de widgets:
+322 aprobadas y 0 fallidas en 1 min 45 s. El APK debug se generó en 42.4 s.
+Se detuvo Gradle antes del arranque del AVD. La copia se comprobó en Android. Guía privada en ../evidencias_sesion_08/reto_3/.
+
+
+### Cierre manual del reto 3
+
+El estudiante validó las diez evidencias. Con 11 movimientos, ingresos de
+S/ 1,711.90 y egresos de S/ 628.00, el saldo fue S/ 1,083.90. Tras el aviso
+de privacidad y la confirmación, Android mostró «Resumen CSV copiado».
+Las siete categorías sumaron S/ 2,339.90 de volumen. Con Egresos se obtuvo
+solo servicio por S/ 628.00. Del 24 al 25 de diciembre de 2026 se exportaron
+Trabajo S/ 100.00, Otros S/ 70.00 y otros S/ 35.00, en total S/ 205.00.
+Se conserva la distinción entre mayúsculas y minúsculas.
+
+En la primera comprobación de egresos se vio contenido anterior del
+portapapeles. La repetición dio el resultado correcto. La causa quedó
+indeterminada y se mantuvo la implementación. Las tomas definitivas de CSV,
+egresos e intervalo proceden del portapapeles de Android en Pixel_4.
+
+Con privacidad se ocultaron importes, comparación, gráficas y exportación.
+Noviembre de 2026 mostró indicadores en cero sin botón de copia. El diálogo
+se adaptó al tema claro. La evidencia de consola coincide con los registros
+automáticos anteriores. La exportación copia texto CSV al portapapeles.
+Guardar un archivo requiere una acción posterior del usuario.
+
+### Sesión 08 · Balance técnico y manual
+
+| Etapa | Pruebas acumuladas | Alcance y límites |
+| --- | ---: | --- |
+| Taller | 286 | Indicadores, categorías, barras mensuales, filtros y CRUD revisados. Fallo de lectura y recuperación cubiertos con repositorio de prueba. |
+| Reto 1 | 305 | Cierres diarios y temas revisados. Claves independientes de PageStorage verificadas por regresión automática. Sin confirmación del recorrido manual específico tras corregirlo. |
+| Reto 2 | 316 | Base cero y descenso de 100 % observados. El aumento de 20 % se validó automáticamente. Faltaron datos para una captura manual del incremento. |
+| Reto 3 | 322 | CSV por categoría en el portapapeles, filtros y privacidad comprobados. La primera lectura de egresos requirió repetir la consulta. |
+
+Se mantienen fuera de Git los registros y las imágenes privadas. La medición
+en dispositivo físico, la sustentación E3 y la revisión personal de la
+declaración de IA siguen pendientes.

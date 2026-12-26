@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemChannels;
 import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -639,4 +640,45 @@ void main() {
       expect(find.byIcon(icon), findsWidgets);
     });
   }
+
+  testWidgets('CSV respeta tipo, selección y confirmación', (t) async {
+    await route(t, '/dashboard');
+    String? copied;
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = call.arguments['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tap(t, 'dashboard_filter_expense');
+    await tap(t, 'dashboard_csv');
+    await t.tap(find.text('Cancelar'));
+    await t.pumpAndSettle();
+    expect(copied, isNull);
+    await tap(t, 'dashboard_csv');
+    await t.tap(find.text('Copiar'));
+    await t.pumpAndSettle();
+    expect(copied, 'Categoría,Total\r\n"Transporte",30.00\r\n');
+    expect(find.text('Resumen CSV copiado'), findsOneWidget);
+  });
+  testWidgets('Privacidad y vacío impiden copiar', (t) async {
+    await route(t, '/dashboard');
+    final copy = find.byKey(const Key('dashboard_csv'));
+    expect(copy, findsOneWidget);
+    await t.tap(find.byTooltip('Ocultar importes'));
+    await t.pumpAndSettle();
+    expect(copy, findsNothing);
+    await t.tap(find.byTooltip('Mostrar importes'));
+    await t.pumpAndSettle();
+    await tap(t, 'dashboard_range');
+    Navigator.of(
+      t.element(find.byType(DateRangePickerDialog)),
+    ).pop(DateTimeRange(start: DateTime(2024), end: DateTime(2024, 2)));
+    await t.pumpAndSettle();
+    expect(copy, findsNothing);
+  });
 }
