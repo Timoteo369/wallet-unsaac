@@ -2159,3 +2159,140 @@ El caso de carga, fallo de lectura y recuperación se ejecutó en una prueba de
 widget con un repositorio controlado. No se provocó un fallo manual de Firestore.
 La medición de rendimiento en hardware físico, la sustentación E3 y la revisión
 personal de la declaración de IA permanecen pendientes.
+
+## Sesión 08 · Reto 1 — Saldo acumulado por día
+
+La guía de aplicación, página 26, solicita una gráfica de líneas con
+`LineChart`, una serie diaria calculada en el dominio, un estado vacío y
+una prueba con datos conocidos. El texto de estudio (pp. 7–9, 17–23 y 26–28)
+fundamenta el filtrado previo, la selección del gráfico y la separación de
+cálculo y presentación. La presentación (diapositivas 5, 9–12 y 16–17)
+resume el flujo de datos y su comprobación.
+
+### Qué representa cada punto
+
+**El saldo inicial de la selección es S/ 0.00.** El panel responde cuánto
+aportan al saldo los movimientos incluidos en los filtros. Si se elige solo
+un mes, los importes de meses previos quedan fuera. Con solo Ingresos, cada
+día suma los ingresos. Con solo Egresos, las salidas se restan desde cero.
+Únicamente con Todos y Todo el período el cierre coincide con el saldo histórico
+global de movimientos activos.
+
+Para cada fecha local con actividad, el neto diario es la suma de los ingresos
+menos la suma de los egresos de ese día. El cierre es el cierre anterior más
+ese neto. Un día con importes compensados genera un punto aunque su neto sea
+cero. El indicador y la serie comparten la misma selección, incluido el día
+final completo y la exclusión de los registros de la papelera.
+
+Ejemplo de prueba unitaria con datos en memoria, independiente de las capturas
+del taller:
+
+| Fecha | Ingresos | Egresos | Neto del día | Cierre acumulado |
+| --- | ---: | ---: | ---: | ---: |
+| 31/12/2025 | 100.00 | 0.00 | 100.00 | 100.00 |
+| 01/01/2026 | 5.00 | 120.00 | -115.00 | -15.00 |
+| 03/01/2026 | 15.25 | 0.00 | 15.25 | 0.25 |
+
+Si se selecciona solo enero de 2026, los cierres son -115.00 y -99.75.
+El 02/01 carece de movimientos activos y no se dibuja un punto artificial.
+
+### Integración y lectura
+
+DashboardCalculator construye `DashboardData.byDay` en el mismo recorrido
+que agrupa categorías y meses. Suma céntimos con signo, ordena las fechas y
+acumula antes de convertir los cierres a soles. Para d fechas activas se
+añaden O(d log d) de ordenación y O(d) de espacio. El MovementsBloc compartido
+sigue siendo la única fuente financiera. El indicador y las tres gráficas
+responden al mismo resumen.
+
+Al final de Panel, DailyBalanceChart usa fl_chart existente. El eje horizontal
+reserva un espacio por día con movimientos. La distancia entre dos puntos
+representa su orden y puede abarcar varios días naturales. Las fechas exactas
+se muestran en el eje y al tocar un punto junto al importe en soles. La escala
+vertical incluye el cero, los saldos negativos y los positivos. Hay un margen
+horizontal para que una selección de un día muestre un único punto. La serie
+se puede desplazar horizontalmente si excede el ancho. En períodos vacíos se
+conservan los indicadores en cero y el aviso del taller. Al ocultar importes
+se retiran también la línea y sus valores interactivos.
+
+La validación visual en Pixel_4, el rendimiento en dispositivo físico y
+la declaración personal de uso de IA quedan pendientes. Se preserva el
+historial de la revisión anterior. El reto permanece local hasta la revisión
+del estudiante.
+
+### Validación automática de la línea de saldo
+
+- Se reutilizó fl_chart del taller. El archivo de bloqueo y pubspec.yaml
+  permanecieron intactos. Se aplicó dart format a los cinco archivos Dart
+  del reto.
+- `flutter analyze --no-pub` terminó sin observaciones en 4.2 s.
+- `flutter test --no-pub --concurrency=1` pasó 298 pruebas, con 0 fallos
+  en 1 min 19 s. Se conservaron las 286 anteriores y se agregaron 7 casos
+  de cálculo y 5 de widget. La suite cubre fechas desordenadas, cambio de año,
+  neto cero, importes negativos, tipos, límites inclusivos, papelera, intervalos
+  vacíos, consulta del valor del punto, edición, restauración y privacidad.
+- `flutter build apk --debug --no-pub` terminó en 29.7 s con el emulador
+  apagado y sin inyectar credenciales REST. Se detuvo Gradle antes de iniciar
+  Pixel_4. Las advertencias de migración a Kotlin integrado corresponden a
+  complementos anteriores de Firebase.
+- Evidencias privadas y guía de revisión en `../evidencias_sesion_08/reto_1/`.
+  El estudiante revisará las fechas y los importes en Android antes de
+  autorizar el cierre del reto.
+
+### Reto 1 · Corrección posterior a la revisión visual
+
+**Fallo de estado reproducido.** En el Panel con más de seis categorías,
+desplazarse, filtrar hasta que desaparezca el detalle y regresar a Todos
+podía provocar una pantalla roja. La posición del scroll de la página se
+guarda como double. El ExpansionTile de las categorías compartía la misma
+ruta de PageStorage y al montarse de nuevo intentaba leer esa posición como
+bool?. Una prueba ejecutada antes de la corrección reprodujo la excepción en
+_ExpansibleState.initState (expansible.dart:391 en el SDK empleado).
+
+El detalle y los desplazamientos horizontales mensual y diario ahora tienen
+PageStorageKey distintas bajo dashboard_scroll. La prueba alterna filtros,
+expande el detalle y verifica su conservación al volver. Las animaciones
+de fl_chart ya usaban Duration.zero. El fallo se reprodujo al montar el
+desplegable con ese ajuste y se corrigió separando los estados.
+
+**Legibilidad de Saldo acumulado por día.** La escala anterior repartía el
+rango en cuatro intervalos casi exactos, lo que producía pasos de 270.98
+para el ejemplo visual. Ahora se elige un paso de 1, 2, 2.5, 5 o 10 veces
+una potencia de diez, con resolución mínima de un céntimo. Se reserva medio
+paso adicional en ambos extremos después de redondear los límites hacia
+afuera. Se omiten los títulos de esos límites auxiliares. Para S/ 1,083.90
+el paso es S/ 250. La etiqueta emergente conserva el importe exacto a dos
+decimales. Los ejes miden el texto del tema, las fechas disponen de una celda
+centrada por día y la serie larga conserva desplazamiento. Se limita el ancho
+de la etiqueta emergente y se ajusta dentro del área en ambas direcciones.
+
+El ajuste modifica dashboard_charts.dart y dashboard_page_test.dart, además
+del README y el registro privado. El dominio, los filtros y la suscripción
+compartida del reto mantienen su comportamiento. Las capturas originales
+documentan la versión anterior. El resultado visual del ajuste en Android
+sigue pendiente de revisión personal.
+
+| Comprobación local del ajuste | Resultado |
+| --- | --- |
+| Formato y análisis | Dos archivos Dart formateados. Sin observaciones en 3.9 s |
+| Suite secuencial | 305 aprobadas, 0 fallidas en 1 min 20 s. Se mantienen las 298 y se suman 7 verificaciones de widget |
+| Cobertura añadida | Colisión de estado, cierre único, tres cierres, cero, negativos, signos mixtos y 45 días a 360 píxeles lógicos |
+| APK debug | Compilación sin credenciales REST privadas en 29.1 s. Gradle detenido antes del arranque del AVD |
+
+La publicación del reto 1 queda pendiente de la autorización del estudiante.
+
+### Cierre visual del reto 1 (revisión del estudiante)
+
+Se confirmaron 11 movimientos, ingresos S/ 1,711.90 y egresos S/ 628.00.
+Los cierres del 08, 24 y 25 de diciembre de 2026 fueron S/ 878.90,
+S/ 983.90 y S/ 1,083.90. El 24 aportó S/ 105.00 netos. Por tipo los
+cierres fueron S/ 1,711.90 y -S/ 628.00. Del 24 al 25 hubo cuatro operaciones
+con cierres de S/ 105.00 y S/ 205.00. Noviembre vacío mostró ceros sin gráficas.
+Editar temporalmente el ingreso del 25 de 100 a 150 llevó el saldo a S/ 1,133.90.
+Se restauró el original y volvió a S/ 1,083.90. Privacidad ocultó cifras y
+gráficas. Fechas y etiquetas fueron legibles en ambos temas.
+
+La toma 02b sustituye a 02 y muestra la línea corregida. La incidencia de
+PageStorage se validó por regresión automática. No se confirmó la repetición
+manual específica del fallo. La evidencia 13 respalda las 305 pruebas y el análisis.
+La revisión personal de IA sigue pendiente.

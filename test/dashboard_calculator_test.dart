@@ -147,4 +147,104 @@ void main() {
     expect(data.sectors.fold<int>(0, (sum, item) => sum + item.count), 12);
     expect(data.byCategory, hasLength(12));
   });
+
+  group('Saldo diario del conjunto filtrado', () {
+    final ledger = WalletSummary(
+      movements: [
+        _entry(
+          'Fin',
+          15.25,
+          DateTime(2026, 1, 3, 23, 59, 59, 999, 999),
+          income: true,
+        ),
+        _entry('Inicio', 100, DateTime(2025, 12, 31, 12), income: true),
+        _entry('Pago', 120, DateTime(2026, 1, 1, 20)),
+        _entry('Extra', 5, DateTime(2026, 1, 1, 8), income: true),
+        _entry('Eliminado', 500, DateTime(2026, 1, 2), deleted: true),
+      ],
+    );
+    test(
+      'Ordena días, compensa tipos el mismo día y admite cierres negativos',
+      () {
+        final data = DashboardCalculator.build(ledger);
+        expect(data.byDay.map((point) => point.date), [
+          DateTime(2025, 12, 31),
+          DateTime(2026),
+          DateTime(2026, 1, 3),
+        ]);
+        expect(data.byDay.map((point) => point.balance), [100, -15, 0.25]);
+        expect(data.byDay.last.balance, data.balance);
+      },
+    );
+    test('Ingreso y egreso que se compensan dejan un punto válido en cero', () {
+      final date = DateTime(2026, 2, 3);
+      final data = DashboardCalculator.build(
+        WalletSummary(
+          movements: [
+            _entry('A', 0.1, date, income: true),
+            _entry('B', 0.2, date, income: true),
+            _entry('C', 0.3, date),
+          ],
+        ),
+      );
+      expect(data.byDay.single.balance, 0);
+      expect(data.isEmpty, isFalse);
+    });
+    test('Ingresos y egresos inician en cero de manera independiente', () {
+      for (final (type, values) in [
+        (MovementType.income, [100, 105, 120.25]),
+        (MovementType.expense, [-120]),
+      ]) {
+        final data = DashboardCalculator.build(
+          ledger,
+          filter: DashboardFilter(type: type),
+        );
+        expect(data.byDay.map((point) => point.balance), values);
+      }
+    });
+    test(
+      'El período descarta el saldo previo e incluye todo el último día',
+      () {
+        final data = DashboardCalculator.build(
+          ledger,
+          filter: DashboardFilter(
+            from: DateTime(2026),
+            to: DateTime(2026, 1, 3),
+          ),
+        );
+        expect(data.byDay.map((point) => point.balance), [-115, -99.75]);
+      },
+    );
+    test('La papelera no crea puntos ni modifica el acumulado', () {
+      final data = DashboardCalculator.build(
+        ledger,
+        filter: DashboardFilter(from: DateTime(2026, 1, 2)),
+      );
+      expect(data.byDay.single.date, DateTime(2026, 1, 3));
+      expect(data.byDay.single.balance, 15.25);
+    });
+    test('El período sin actividad no produce un punto ficticio en cero', () {
+      final data = DashboardCalculator.build(
+        ledger,
+        filter: DashboardFilter(to: DateTime(2024)),
+      );
+      expect(data.byDay, isEmpty);
+      expect(data.balance, 0);
+    });
+    test(
+      'Un filtro combinado mantiene el último cierre y el indicador iguales',
+      () {
+        final data = DashboardCalculator.build(
+          ledger,
+          filter: DashboardFilter(
+            type: MovementType.income,
+            from: DateTime(2026),
+            to: DateTime(2026, 1, 1),
+          ),
+        );
+        expect(data.byDay.single.balance, 5);
+        expect(data.byDay.single.balance, data.balance);
+      },
+    );
+  });
 }

@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/features/auth/domain/auth_user.dart';
+import 'package:wallet_unsaac/features/dashboard/domain/entities/dashboard_data.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/widgets/dashboard_charts.dart';
 import 'package:wallet_unsaac/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
@@ -107,6 +109,110 @@ Future<void> tap(WidgetTester t, String name) async {
 }
 
 void main() {
+  List<double> balances(WidgetTester t) => t
+      .widget<LineChart>(find.byType(LineChart))
+      .data
+      .lineBarsData
+      .single
+      .spots
+      .map((s) => s.y)
+      .toList();
+
+  testWidgets(
+    'El panel representa los cierres conocidos y permite consultar una fecha',
+    (t) async {
+      await route(t, '/dashboard');
+      expect(find.text('Saldo acumulado por día'), findsOneWidget);
+      expect(balances(t), [100, 70]);
+      await t.ensureVisible(find.byType(LineChart));
+      await t.pumpAndSettle();
+      final chart = t.widget<LineChart>(find.byType(LineChart));
+      final bar = chart.data.lineBarsData.single;
+      final tip = chart.data.lineTouchData.touchTooltipData.getTooltipItems([
+        LineBarSpot(bar, 0, bar.spots.last),
+      ]).single!;
+      expect(tip.text, contains('20/02/2026'));
+      expect(tip.text, contains('S/ 70.00'));
+    },
+  );
+  testWidgets(
+    'Filtrar egresos genera un punto negativo, ingresos vuelve a positivo',
+    (t) async {
+      await route(t, '/dashboard');
+      await tap(t, 'dashboard_filter_expense');
+      final chart = t.widget<LineChart>(find.byType(LineChart));
+      expect(balances(t), [-30]);
+      expect(chart.data.minY, lessThanOrEqualTo(-30));
+      expect(chart.data.maxY, greaterThanOrEqualTo(0));
+      expect(chart.data.minX, lessThan(0));
+      expect(chart.data.maxX, greaterThan(0));
+      await tap(t, 'dashboard_filter_income');
+      expect(balances(t), [100]);
+    },
+  );
+  testWidgets(
+    'El rango del panel reinicia la serie y quitarlo recupera el historial',
+    (t) async {
+      await route(t, '/dashboard');
+      await tap(t, 'dashboard_range');
+      Navigator.of(t.element(find.byType(DateRangePickerDialog))).pop(
+        DateTimeRange(start: DateTime(2026, 2, 1), end: DateTime(2026, 2, 20)),
+      );
+      await t.pumpAndSettle();
+      expect(balances(t), [-30]);
+      expect(find.text('20/02/2026'), findsWidgets);
+      await tap(t, 'dashboard_clear_range');
+      expect(balances(t), [100, 70]);
+    },
+  );
+  testWidgets(
+    'La línea se actualiza al editar, eliminar y restaurar sin otra suscripción',
+    (t) async {
+      final repo = _ObservedRepository();
+      await t.pumpWidget(
+        WalletApp(
+          firebaseStatus: const FirebaseStatus.notConfigured(),
+          repository: repo,
+          authRepository: FakeAuthRepository(user: user),
+          initialLocation: '/dashboard',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(balances(t), [100, 70]);
+      await repo.updateMovement(sample.first.copyWith(amount: 10));
+      await t.pumpAndSettle();
+      expect(balances(t), [10, -20]);
+      await repo.softDelete(sample.last.id);
+      await t.pumpAndSettle();
+      expect(balances(t), [10]);
+      await repo.restoreMovement(sample.last.id);
+      await t.pumpAndSettle();
+      expect(balances(t), [10, -20]);
+      expect(repo.subscriptions, 1);
+    },
+  );
+  testWidgets('Serie vacía y cierre de cero se distinguen', (t) async {
+    await t.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: DailyBalanceChart(days: [])),
+      ),
+    );
+    expect(find.byType(LineChart), findsNothing);
+    expect(find.textContaining('Sin datos'), findsOneWidget);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DailyBalanceChart(days: [DailyBalance(DateTime(2026), 0)]),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(balances(t), [0]);
+    final chart = t.widget<LineChart>(find.byType(LineChart));
+    expect(chart.data.maxY, greaterThan(chart.data.minY));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'Editar, enviar a papelera y restaurar usan la misma suscripción',
     (t) async {
@@ -131,6 +237,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('0 movimientos'), findsOneWidget);
       expect(find.byType(BarChart), findsNothing);
+      expect(find.byType(LineChart), findsNothing);
       await repo.restoreMovement(sample.last.id);
       await t.pumpAndSettle();
       expect(find.text('-S/ 45.00'), findsOneWidget);
@@ -250,6 +357,7 @@ void main() {
     expect(find.textContaining('No hay movimientos'), findsOneWidget);
     expect(find.byType(PieChart), findsNothing);
     expect(find.byType(BarChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
   });
   testWidgets('Ruta directa protegida exige sesión', (t) async {
     await route(t, '/dashboard', signedIn: false);
@@ -325,6 +433,7 @@ void main() {
     expect(find.text('S/ 70.00'), findsNothing);
     expect(find.byType(PieChart), findsNothing);
     expect(find.byType(BarChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
     await t.tap(find.byTooltip('Mostrar importes'));
     await t.pumpAndSettle();
     expect(find.text('S/ 70.00'), findsOneWidget);
@@ -362,9 +471,127 @@ void main() {
       );
       await t.ensureVisible(find.byType(BarChart));
       await t.pumpAndSettle();
-      await t.drag(find.byType(BarChart), const Offset(-450, 0));
+      await t.dragFrom(
+        t
+            .getRect(
+              find.byKey(const PageStorageKey('dashboard_monthly_scroll')),
+            )
+            .center,
+        const Offset(-450, 0),
+      );
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Desplazar y alternar filtros conserva el detalle de categorías sin colisión de estado',
+    (t) async {
+      final items = [
+        sample.first,
+        for (var i = 0; i < 8; i++)
+          sample.last.copyWith(category: 'Grupo $i', amount: 1.0 + i),
+      ];
+      await panel(
+        t,
+        InMemoryWalletRepository(latency: Duration.zero, movements: items),
+      );
+      await t.pumpAndSettle();
+      final outer = find.byKey(const PageStorageKey('dashboard_scroll'));
+      await t.drag(outer, const Offset(0, -450));
+      await t.pumpAndSettle();
+      await t.drag(outer, const Offset(0, 650));
+      await t.pumpAndSettle();
+      await tap(t, 'dashboard_filter_income');
+      expect(find.byType(ExpansionTile), findsNothing);
+      await tap(t, 'dashboard_filter_all');
+      expect(find.byType(ExpansionTile), findsOneWidget);
+      await t.ensureVisible(find.text('Detalle de otras categorías'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Detalle de otras categorías'));
+      await t.pumpAndSettle();
+      await t.drag(outer, const Offset(0, 1200));
+      await t.pumpAndSettle();
+      await tap(t, 'dashboard_filter_income');
+      await tap(t, 'dashboard_filter_all');
+      expect(find.text('Grupo 0'), findsOneWidget);
+    },
+  );
+
+  for (final (name, values) in <(String, List<double>)>[
+    ('único', [1083.90]),
+    ('tres cierres', [883.90, 983.90, 1083.90]),
+    ('cero', [0, 0, 0]),
+    ('negativo', [-0.01, -0.02, -0.05]),
+    ('mixto', [-350, 0, 1083.90]),
+    ('largo', [for (var i = 0; i < 45; i++) i * 100.0 - 125]),
+  ]) {
+    testWidgets('Ejes de saldo en Pixel compacto: $name', (t) async {
+      t.view.physicalSize = const Size(360, 740);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final days = [
+        for (final (i, value) in values.indexed)
+          DailyBalance(DateTime(2026, 1, i + 1), value),
+      ];
+      await t.pumpWidget(
+        MaterialApp(
+          theme: name == 'negativo' ? ThemeData.dark() : ThemeData.light(),
+          home: Scaffold(body: DailyBalanceChart(days: days)),
+        ),
+      );
+      await t.pumpAndSettle();
+      final line = find.byType(LineChart);
+      final data = t.widget<LineChart>(line).data;
+      final step = data.gridData.horizontalInterval!;
+      expect(data.maxY, greaterThan(0));
+      expect(data.minY, lessThan(0));
+      for (final amount in values) {
+        expect(data.maxY - amount, greaterThanOrEqualTo(step * 0.49));
+        expect(amount - data.minY, greaterThanOrEqualTo(step * 0.49));
+      }
+      if (name == 'único' || name == 'tres cierres') {
+        expect(step, 250);
+        expect(find.text('270.98'), findsNothing);
+      }
+      final scroll = find.descendant(
+        of: find.byKey(const PageStorageKey('dashboard_daily_scroll')),
+        matching: find.byType(Scrollable),
+      );
+      final position = t.state<ScrollableState>(scroll).position;
+      expect(
+        position.maxScrollExtent,
+        name == 'largo' ? greaterThan(0) : equals(0),
+      );
+      final area = t.getRect(scroll);
+      void checkLabel(String date) {
+        final label = t.getRect(find.text(date).last);
+        expect(label.left, greaterThanOrEqualTo(area.left - 0.01));
+        expect(label.right, lessThanOrEqualTo(area.right + 0.01));
+        expect(label.bottom, lessThanOrEqualTo(area.bottom + 0.01));
+      }
+
+      if (name == 'tres cierres') {
+        final top = t.getRect(find.text('1.3k'));
+        expect(top.top, greaterThanOrEqualTo(area.top));
+        expect(top.right, lessThanOrEqualTo(area.right));
+        expect(top.left, greaterThanOrEqualTo(area.left));
+      }
+      checkLabel('01/01/2026');
+      position.jumpTo(position.maxScrollExtent);
+      await t.pumpAndSettle();
+      checkLabel(
+        name == 'largo'
+            ? '14/02/2026'
+            : values.length == 1
+            ? '01/01/2026'
+            : '03/01/2026',
+      );
+      final tooltip = data.lineTouchData.touchTooltipData;
+      expect(tooltip.fitInsideHorizontally, isTrue);
+      expect(tooltip.fitInsideVertically, isTrue);
+      expect(t.takeException(), isNull);
+    });
+  }
 }

@@ -193,7 +193,7 @@ class _PanelState extends State<_Panel> {
                     textAlign: TextAlign.center,
                   ),
                 )
-              else
+              else ...[
                 LayoutBuilder(
                   builder: (context, box) {
                     final pie = CategoryChart(data: result);
@@ -214,6 +214,9 @@ class _PanelState extends State<_Panel> {
                     );
                   },
                 ),
+                const SizedBox(height: 12),
+                DailyBalanceChart(days: result.byDay),
+              ],
             ],
           ),
         ),

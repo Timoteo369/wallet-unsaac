@@ -49,6 +49,14 @@ final class MonthlyTotal {
   }
 }
 
+/// Saldo al cierre de un día con actividad dentro de la selección.
+final class DailyBalance {
+  const DailyBalance(this.date, this.balance);
+
+  final DateTime date;
+  final double balance;
+}
+
 final class DashboardData {
   const DashboardData({
     required this.income,
@@ -56,6 +64,7 @@ final class DashboardData {
     required this.movementCount,
     required this.byCategory,
     required this.byMonth,
+    required this.byDay,
   });
 
   final double income;
@@ -63,6 +72,7 @@ final class DashboardData {
   final int movementCount;
   final List<CategoryTotal> byCategory;
   final List<MonthlyTotal> byMonth;
+  final List<DailyBalance> byDay;
   double get balance => income - expenses;
   bool get isEmpty => movementCount == 0;
 
@@ -94,6 +104,7 @@ abstract final class DashboardCalculator {
     final end = to == null ? null : DateTime(to.year, to.month, to.day + 1);
     final categories = <String, ({int total, int count})>{};
     final months = <DateTime, ({int income, int expenses})>{};
+    final dailyNet = <DateTime, int>{};
     var income = 0;
     var expenses = 0;
     var count = 0;
@@ -110,6 +121,8 @@ abstract final class DashboardCalculator {
       final cents = (movement.amount * 100).round();
       final received = movement.isIncome ? cents : 0;
       final spent = movement.isIncome ? 0 : cents;
+      final day = DateTime(date.year, date.month, date.day);
+      dailyNet[day] = (dailyNet[day] ?? 0) + received - spent;
       income += received;
       expenses += spent;
       count++;
@@ -140,11 +153,21 @@ abstract final class DashboardCalculator {
           return order == 0 ? a.category.compareTo(b.category) : order;
         });
     final dates = months.keys.toList()..sort();
+    // El saldo inicial es cero incluso cuando se selecciona un intervalo.
+    final days = dailyNet.keys.toList()..sort();
+    final series = <DailyBalance>[];
+    var runningCents = 0;
+    for (final day in days) {
+      runningCents += dailyNet[day]!;
+      series.add(DailyBalance(day, runningCents / 100));
+    }
+
     return DashboardData(
       income: income / 100,
       expenses: expenses / 100,
       movementCount: count,
       byCategory: List.unmodifiable(totals),
+      byDay: List.unmodifiable(series),
       byMonth: List.unmodifiable([
         for (final date in dates)
           MonthlyTotal(
