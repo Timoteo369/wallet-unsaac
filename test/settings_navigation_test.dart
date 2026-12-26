@@ -33,7 +33,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('tres ramas conservan la sección y el tema', (tester) async {
+  testWidgets('cuatro ramas conservan la sección y el tema', (tester) async {
     await _pump(
       tester,
       path: '/home',
@@ -49,7 +49,7 @@ void main() {
     expect(find.byKey(const Key('profile_name')), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      1,
+      2,
     );
 
     await tester.tap(find.byKey(const Key('shell_settings')));
@@ -57,7 +57,7 @@ void main() {
     expect(find.byKey(const Key('settings_page_title')), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      2,
+      3,
     );
 
     await tester.tap(find.byKey(const Key('settings_appearance')));

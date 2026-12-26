@@ -2013,3 +2013,149 @@ después de limpiar los artefactos locales y recuperar dependencias, sin
 definiciones privadas de GitHub ni de Open-Meteo. Gradle se detuvo al finalizar.
 La instalación de esta recompilación en el dispositivo queda a cargo del
 estudiante. La verificación anterior de acceso real usó la compilación privada.
+
+## Sesión 08 · Taller principal — Panel financiero (D4)
+
+El Panel permite ver cómo se distribuye el dinero por categoría y cómo
+se comparan ingresos y egresos en los meses con movimientos. Con **Todos**
+y **Todo el período**, el saldo debe coincidir con el del historial activo
+completo. Al aplicar filtros, el saldo pasa a describir solo la selección.
+
+### Origen y arquitectura
+
+La rama local `sesion-08` parte de `sesion-07-reto-3` en
+`144c3e592793298014510163a1d94630b1ad43e6`. El punto de partida pasó
+el análisis y las 264 pruebas de la sesión 07. Se agregó únicamente
+`fl_chart: ^1.3.0`. El bloqueo resolvió 1.3.2 con Flutter 3.50.1 y Dart
+3.14.0. La configuración de Firebase y las reglas se conservaron.
+
+- **Dominio**. `lib/features/dashboard/domain/entities/dashboard_data.dart`
+  define DashboardFilter, CategoryTotal, MonthlyTotal, DashboardData y
+  DashboardCalculator. Solo depende de entidades de la billetera y Dart.
+- **Presentación**. DashboardPage selecciona el resumen completo del
+  MovementsBloc de WalletApp mediante BlocSelector. Conserva sus filtros en la
+  página. El indicador de carga cubre la primera lectura. Ante un error se
+  muestra el mensaje y Reintentar vuelve a solicitar el resumen con
+  MovementsStarted. Un filtro sin coincidencias conserva indicadores a cero,
+  contador y un mensaje en lugar de gráficos sin significado.
+- **Datos**. La sesión ya mantiene watchSummary en el BLoC compartido.
+  El Panel recibe sus novedades, incluso las de edición, papelera y
+  restauración. No abre otra escucha de Firestore. Sus datos son financieros.
+  Open-Meteo, Frankfurter y la caché de clima siguen en Billetera. La
+  comprobación de GitHub permanece en Ajustes.
+- **Navegación**. AppRouter registra /dashboard en las rutas conocidas y
+  protegidas de StatefulShellRoute.indexedStack. WalletShell mantiene
+  0 Billetera, 1 Panel, 2 Perfil y 3 Ajustes. El ejemplo del docente usa tres
+  ramas. Se mantuvo la cuarta del proyecto para conservar Ajustes. Los filtros
+  sobreviven al cambio de pestaña mientras la página siga montada. La
+  privacidad compartida oculta importes y gráficas.
+
+### Cálculo y filtros
+
+DashboardCalculator.build recibe WalletSummary y DashboardFilter. Excluye
+movimientos con isDeleted, filtra por tipo y por fecha local y luego suma
+en céntimos. El inicio es inclusivo a medianoche. El fin es exclusivo al
+inicio del día siguiente, de modo que también se cuenta el último microsegundo
+del último día elegido. El selector usa el mismo horizonte de años que el
+formulario de la billetera. La X quita las fechas y conserva el tipo.
+La búsqueda y el filtro de la lista de Billetera no acotan el resumen del Panel.
+
+| Indicador | Cálculo en el conjunto seleccionado |
+| --- | --- |
+| Ingresos | Suma de importes de ingreso |
+| Egresos | Suma de importes de egreso expresados en positivo |
+| Saldo del período | Ingresos menos egresos. Puede ser negativo |
+| Cantidad | Número de movimientos vigentes que cumplen ambos filtros |
+| Participación de categoría | 100 × monto de categoría / (ingresos + egresos) |
+| Mes | Par de totales de ingresos y egresos por año y mes con actividad |
+
+**Distribución por categoría.** PieChart representa el volumen de dinero
+movilizado. Usar el saldo como denominador daría porcentajes incorrectos
+cuando hay egresos. El orden es descendente y los empates se resuelven por
+nombre. Los sectores de 8 % o más muestran porcentaje redondeado. Los demás
+siguen identificados en la leyenda con monto. Si hay más de seis categorías
+se representan las cinco mayores y el resto agrupado, con detalle desplegable
+y conservación de los totales.
+
+**Comparación mensual.** BarChart muestra dos barras por mes, desde cero hasta
+1.25 veces el máximo de ambas series. Un tipo ausente tiene valor cero.
+Las etiquetas incluyen mes abreviado y año. El eje Y usa soles, con abreviaturas
+para cantidades grandes. Las líneas horizontales facilitan la comparación.
+En caso de muchos meses, desplaza el gráfico horizontalmente. Al tocar una
+barra se muestra el importe. Las tarjetas usan el tema Material 3 y se colocan
+en dos columnas cuando hay al menos 820 píxeles lógicos de ancho útil.
+
+### Rendimiento y pruebas
+
+El selector compara el resumen y el error. Una búsqueda en Billetera no
+recalcula el panel. La página vuelve a calcular cuando cambia el resumen
+o un filtro local. No se suman movimientos durante la animación de una tarjeta.
+Se recorren n registros una vez y se ordenan c categorías y m meses en
+O(n + c log c + m log m), con espacio auxiliar O(c + m). Las gráficas reciben
+agregados. Para historiales muy largos todavía se dibujan todos los meses
+con actividad en un área desplazable. No se añadieron isolates ni cachés.
+
+Se probó el comportamiento en memoria, con tema oscuro y ancho compacto de
+360 píxeles lógicos, nombres largos y 25 meses. La prueba de integración
+cuenta las suscripciones y comprueba un único flujo al editar un importe,
+mandar un movimiento a la papelera y restaurarlo. Se conservaron las pruebas
+de Ajustes adaptando los índices al nuevo orden. Los resultados de widgets
+no constituyen mediciones de fotogramas de Android.
+
+### Evidencias y alcance académico
+
+La guía de aplicación, pp. 6–24, describe el taller y las pp. 25–29 recogen
+rendimiento, demostración, documentación y control de D4/E3. El texto de
+estudio, pp. 7–24 y 26–30, desarrolla las reglas y las pruebas. La presentación,
+diapositivas 5–13 y 16–19, resume el flujo y las evidencias.
+
+- D4 técnico integra los servicios de S7 y el panel del taller. El estudiante
+  terminó la revisión visual del taller en Pixel_4. El registro privado
+  identifica las 18 imágenes del recorrido.
+- El diagnóstico de fallo y recuperación se comprueba con un repositorio de
+  prueba. El modo sin red de Firestore puede responder desde su caché.
+  Las imágenes de un error real dependen de que ocurra el fallo.
+- La medición de cuadros requiere un Android físico en profile para obtener
+  datos representativos. El entorno de desarrollo de 8 GB dispone del AVD.
+  Se deja pendiente el perfil de rendimiento en hardware físico.
+- E3 corresponde al avance del proyecto integrador. Quedan por preparar y
+  ensayar la demostración de cinco minutos, problema, usuario y ODS,
+  arquitectura, reglas, evidencias y brechas con su plan de cierre.
+- La declaración de uso de IA queda pendiente de revisión personal.
+  Los retos de esta sesión se reservan para etapas posteriores.
+
+### Verificación automática del taller de sesión 08
+
+| Paso secuencial | Resultado |
+| --- | --- |
+| Dependencias y formato | flutter pub get y dart format sobre los ocho archivos Dart del taller |
+| flutter analyze --no-pub | Sin observaciones, 4.0 s |
+| flutter test --no-pub --concurrency=1 | 286 aprobadas, 0 fallidas en 1 min 49 s |
+| flutter build apk --debug --no-pub | APK debug generado en 38.8 s sin definiciones REST privadas |
+| Detención de Gradle | Un proceso detenido |
+| Instalación por ADB | Pixel_4, arranque completo, actualización con -r y paquete comprobado. Emulador apagado al terminar |
+
+Las 22 pruebas nuevas se distribuyen en 10 de dominio y 12 de widgets y
+navegación. El total docente de referencia corresponde a otra base.
+El APK se encuentra en `build/app/outputs/flutter-apk/app-debug.apk`.
+Gradle advirtió sobre la migración futura de complementos Kotlin de Firebase.
+La verificación automática de instalación no incluye el arranque visual de la
+aplicación. El registro privado y la guía de capturas se guardan en
+`../evidencias_sesion_08/taller/`.
+
+### Cierre visual del taller principal en Pixel_4
+
+| Verificación | Resultado observado |
+| --- | --- |
+| Todos y todo el período | 10 movimientos. S/ 1,611.90 de ingresos menos S/ 628.00 de egresos dieron S/ 983.90. La distribución sumó S/ 2,239.90. |
+| Categorías | La agrupación de S/ 66.40 se desglosó en S/ 35.00 y S/ 31.40. |
+| Filtros | 7 ingresos y 3 egresos. Del 1 al 30 de noviembre de 2026 se observaron cero movimientos e importes en cero. Quitar fechas recuperó el historial. |
+| Ingreso y papelera | El ingreso de demostración de S/ 100.00 elevó el saldo a S/ 1,083.90 con 11 movimientos. En papelera volvió a S/ 983.90 y 10. El registro quedó restaurado, con S/ 1,083.90 y 11 movimientos al cierre. |
+| Navegación y apariencia | El tipo y las fechas se conservaron al cambiar de pestaña. Se revisaron los temas claro y oscuro. |
+| Sesión 07 | Open-Meteo mostró 12.1 °C y viento de 2.7 km/h. Frankfurter indicó 3.4891 PEN por USD. Ajustes avisó que faltaba configurar la credencial de GitHub, como corresponde a la compilación sin clave. |
+| Control automático | 286 pruebas aprobadas, 0 fallidas y análisis sin observaciones. |
+
+El caso de carga, fallo de lectura y recuperación se ejecutó en una prueba de
+widget con un repositorio controlado. No se provocó un fallo manual de Firestore.
+La medición de rendimiento en hardware físico, la sustentación E3 y la revisión
+personal de la declaración de IA permanecen pendientes.

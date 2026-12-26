@@ -10,6 +10,7 @@ import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/login_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/session_splash_page.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/movement_detail_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/profile_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/route_error_page.dart';
@@ -76,6 +77,15 @@ class AppRouter {
                           : _lastUser,
                     ),
                   ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/dashboard',
+                  name: 'dashboard',
+                  builder: (context, state) => const DashboardPage(),
                 ),
               ],
             ),
@@ -161,6 +171,7 @@ class AppRouter {
       path == '/login' ||
       path == '/register' ||
       path == '/home' ||
+      path == '/dashboard' ||
       path == '/profile' ||
       path == '/settings' ||
       path == '/trash' ||
@@ -169,6 +180,7 @@ class AppRouter {
 
   static bool _protectedPath(String path) =>
       path == '/home' ||
+      path == '/dashboard' ||
       path == '/profile' ||
       path == '/settings' ||
       path == '/trash' ||

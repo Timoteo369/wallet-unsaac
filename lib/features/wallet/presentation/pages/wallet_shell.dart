@@ -21,6 +21,12 @@ class WalletShell extends StatelessWidget {
           label: 'Billetera',
         ),
         NavigationDestination(
+          key: Key('shell_dashboard'),
+          icon: Icon(Icons.pie_chart_outline_rounded),
+          selectedIcon: Icon(Icons.pie_chart_rounded),
+          label: 'Panel',
+        ),
+        NavigationDestination(
           key: Key('shell_profile'),
           icon: Icon(Icons.person_outline_rounded),
           selectedIcon: Icon(Icons.person_rounded),
