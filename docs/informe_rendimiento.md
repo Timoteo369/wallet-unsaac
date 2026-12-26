@@ -28,3 +28,37 @@ concentrarse en el trazado. Medir antes de añadir RepaintBoundary, que consume
 memoria, o compute, que implica preparación y transferencia de objetos.
 No se introdujeron optimizaciones especulativas. Un benchmark del dominio
 puede orientar el cálculo y no mide la rasterización del dispositivo.
+
+## Reto 2 · Cálculo del panel en anfitrión
+
+Ejecutar desde la raíz:
+
+```bash
+flutter test --no-pub --concurrency=1 -r expanded benchmark/dashboard_benchmark.dart
+```
+
+Linux x64, 8 procesadores lógicos, flutter_tester debug JIT. Un único test
+secuencial. Datos sintéticos en memoria con 17 categorías, 365 fechas, mezcla
+de ingresos y egresos, papelera y montos a céntimos. Referencia fija a
+31/12/2026. Cinco calentamientos y 31 observaciones por método y tamaño.
+Orden alternado. Stopwatch mide desde la llamada hasta obtener el resultado.
+Preparación del conjunto y aserciones quedan fuera del reloj. Cada ejecución
+se contrasta con una firma de indicadores, categorías, meses, cierres diarios
+y comparación de egresos. p95 por rango más cercano (posición 30 de 31).
+
+| Registros | Método | Mínimo µs | Mediana µs | p95 µs | Máximo µs |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1,000 | Directo | 4947 | 5256 | 6701 | 6976 |
+| 1,000 | compute | 5440 | 5959 | 6401 | 6429 |
+| 10,000 | Directo | 50135 | 51991 | 55049 | 58318 |
+| 10,000 | compute | 52839 | 55291 | 60441 | 65230 |
+
+La diferencia de medianas fue +703 µs y +3300 µs respectivamente.
+Incluye lanzamiento del isolate, envío, retorno y variabilidad de ejecución.
+No aísla el coste de cada fase. La llamada directa tuvo menor mediana en ambas
+cargas. En 1,000 registros compute obtuvo menor p95, lo que desaconseja
+generalizar a todos los percentiles. En 10,000 el coste directo de unos 52 ms
+justifica estudiar fluidez en hardware real. compute podría descargar el hilo
+UI aunque aumente el tiempo total. Se mantiene la implementación directa
+hasta medir cuadros en Android profile. Sin cambio de producción ni mejora
+antes/después atribuida al dispositivo.

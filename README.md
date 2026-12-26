@@ -2502,3 +2502,12 @@ Las lecturas fuerzan origen servidor del emulador. Solo se usa el proyecto demo.
 La comprobación manual anterior observó el flujo de la interfaz y sincronización.
 Ahora se reproducen permisos negativos con identidades sintéticas y reglas
 locales. Queda pendiente el cotejo de reglas desplegadas. No hubo despliegue.
+
+## Sesión 09 · Reto 2 · Benchmark reproducible
+
+Ejecuta `flutter test --no-pub --concurrency=1 -r expanded benchmark/dashboard_benchmark.dart`.
+La calculadora del proyecto se llama DashboardCalculator.build y ya incorpora
+el saldo diario y la comparación de egresos. [Método y tabla](docs/informe_rendimiento.md).
+Para 1,000 y 10,000 registros las medianas directas fueron 5.256 y 51.991 ms.
+compute tardó 5.959 y 55.291 ms. Se comprobó equivalencia en memoria.
+Se conserva el cálculo directo hasta medir fluidez en Android físico.
