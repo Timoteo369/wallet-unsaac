@@ -52,7 +52,7 @@ service cloud.firestore {
               .hasOnly(['deletedAt', 'updatedAt']));
     }
     match /users/{uid} {
-      allow read, create, update: if owns(uid);
+      allow read, create, update: if false;
       allow delete: if false;
       match /transactions/{txId} {
         allow read: if owns(uid);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_exception.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/month_range.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -103,7 +104,9 @@ class InMemoryWalletRepository implements WalletRepository, TrashRepository {
 
     // Evitar modificar el historial si el movimiento no existe.
     if (index == -1 || _movements[index].isDeleted) {
-      throw Exception('No se encontró el movimiento con ID ${movement.id}');
+      throw WalletException(
+        'No se encontró el movimiento con ID ${movement.id}',
+      );
     }
 
     // Reemplazar el movimiento en su posición original.
@@ -180,7 +183,9 @@ class InMemoryWalletRepository implements WalletRepository, TrashRepository {
     final index = _movements.indexWhere(
       (item) => item.id == id && item.isDeleted,
     );
-    if (index < 0) throw StateError('Movimiento no encontrado en papelera.');
+    if (index < 0) {
+      throw WalletException('Movimiento no encontrado en papelera.');
+    }
     final original = _movements[index];
     _movements[index] = Movement(
       id: original.id,

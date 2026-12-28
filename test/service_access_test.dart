@@ -190,9 +190,9 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.textContaining('Falta configurar'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
     await tester.pumpAndSettle();
     expect(find.textContaining('Falta configurar'), findsOneWidget);
   }, skip: const String.fromEnvironment('GITHUB_TOKEN').isNotEmpty);

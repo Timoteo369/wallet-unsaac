@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_exception.dart';
 
 /// Conversiones entre el dominio y los documentos de Firestore.
 abstract final class MovementFirestoreMapper {
@@ -75,7 +76,7 @@ abstract final class MovementFirestoreMapper {
     const auditKeys = ['createdAt', 'updatedAt', 'createdBy'];
     final count = auditKeys.where(existing.containsKey).length;
     if (count != 0 && count != auditKeys.length) {
-      throw StateError(
+      throw WalletException(
         'El documento tiene metadatos de auditoría incompletos.',
       );
     }
@@ -119,7 +120,7 @@ abstract final class MovementFirestoreMapper {
   ) {
     final data = snapshot.data();
     if (data == null) {
-      throw StateError('El documento ${snapshot.id} no tiene datos.');
+      throw WalletException('El documento ${snapshot.id} no tiene datos.');
     }
     return fromMap(snapshot.id, data);
   }

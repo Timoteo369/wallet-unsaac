@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:wallet_unsaac/features/wallet/data/mappers/movement_firestore_mapper.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_exception.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/month_range.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -22,7 +23,7 @@ class FirestoreWalletRepository implements WalletRepository, TrashRepository {
     // Espera el primer resultado de restauración, pero no una futura sesión.
     final restored = await _auth.authStateChanges().first;
     if (restored == null) {
-      throw StateError('No hay sesión activa para Firestore.');
+      throw WalletException('No hay sesión activa para Firestore.');
     }
     return restored.uid;
   }
@@ -49,7 +50,10 @@ class FirestoreWalletRepository implements WalletRepository, TrashRepository {
   @override
   Stream<WalletSummary> watchSummary() async* {
     final uid = await _uid();
-    yield* _ordered(uid).snapshots().map(_summary);
+    yield* _ordered(uid)
+        .snapshots(includeMetadataChanges: true)
+        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
+        .map(_summary);
   }
 
   List<Movement> _archived(QuerySnapshot<Map<String, dynamic>> snapshot) =>
@@ -77,7 +81,7 @@ class FirestoreWalletRepository implements WalletRepository, TrashRepository {
       final snapshot = await transaction.get(reference);
       final data = snapshot.data();
       if (data == null || data['deletedAt'] == null) {
-        throw StateError('Movimiento no encontrado en papelera.');
+        throw WalletException('Movimiento no encontrado en papelera.');
       }
       transaction.update(
         reference,
@@ -114,7 +118,7 @@ class FirestoreWalletRepository implements WalletRepository, TrashRepository {
     await _firestore.runTransaction((transaction) async {
       final existing = await transaction.get(reference);
       if (!existing.exists || existing.data() == null) {
-        throw StateError('No se encontró el movimiento ${movement.id}.');
+        throw WalletException('No se encontró el movimiento ${movement.id}.');
       }
       transaction.update(
         reference,

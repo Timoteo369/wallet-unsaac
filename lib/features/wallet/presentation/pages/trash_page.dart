@@ -5,13 +5,19 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/trash_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
-class TrashPage extends StatelessWidget {
+class TrashPage extends StatefulWidget {
   const TrashPage({super.key});
 
   @override
+  State<TrashPage> createState() => _TrashPageState();
+}
+
+class _TrashPageState extends State<TrashPage> {
+  final _restoring = <String>{};
+  late final _trash = context.read<WalletRepository>() as TrashRepository;
+  late final _items = _trash.watchTrash();
+  @override
   Widget build(BuildContext context) {
-    final wallet = context.read<WalletRepository>();
-    final trash = wallet as TrashRepository;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Papelera'),
@@ -22,7 +28,7 @@ class TrashPage extends StatelessWidget {
         ),
       ),
       body: StreamBuilder<List<Movement>>(
-        stream: trash.watchTrash(),
+        stream: _items,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(child: Text('No se pudo cargar la papelera.'));
@@ -48,22 +54,33 @@ class TrashPage extends StatelessWidget {
                   key: Key('restore_${movement.id}'),
                   tooltip: 'Restaurar movimiento',
                   icon: const Icon(Icons.restore),
-                  onPressed: () async {
-                    try {
-                      await trash.restoreMovement(movement.id);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Movimiento restaurado.')),
-                      );
-                    } on Exception {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('No se pudo restaurar el movimiento.'),
-                        ),
-                      );
-                    }
-                  },
+                  onPressed: _restoring.contains(movement.id)
+                      ? null
+                      : () async {
+                          if (!_restoring.add(movement.id)) return;
+                          setState(() {});
+                          try {
+                            await _trash.restoreMovement(movement.id);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Movimiento restaurado.'),
+                              ),
+                            );
+                          } on Exception {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'No se pudo restaurar el movimiento.',
+                                ),
+                              ),
+                            );
+                          } finally {
+                            _restoring.remove(movement.id);
+                            if (mounted) setState(() {});
+                          }
+                        },
                 ),
               );
             },

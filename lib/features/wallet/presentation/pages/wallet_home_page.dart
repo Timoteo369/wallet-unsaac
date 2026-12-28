@@ -487,7 +487,7 @@ class _MovementsView extends StatelessWidget {
           title: const Text('Vaciar historial'),
           content: const Text(
             '¿Deseas eliminar todos los movimientos? '
-            'Esta acción no se puede deshacer.',
+            'Podrás restaurarlos desde la papelera.',
           ),
           actions: [
             // Cancelar sin eliminar movimientos.
@@ -534,378 +534,411 @@ class _MovementsView extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: () => _reload(context),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          // Saludo principal.
-          // Si todavía no existe un nombre personalizado,
-          // conservamos el saludo original de la aplicación.
-          Text(
-            (user?.displayName?.trim().isNotEmpty ?? false)
-                ? 'Hola, ${user!.displayName!.trim()}'
-                : 'Hola, estudiante UNSAAC',
-            key: const Key('wallet_greeting'),
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverList.list(
+                  children: [
+                    // Saludo principal.
+                    // Si todavía no existe un nombre personalizado,
+                    // conservamos el saludo original de la aplicación.
+                    Text(
+                      (user?.displayName?.trim().isNotEmpty ?? false)
+                          ? 'Hola, ${user!.displayName!.trim()}'
+                          : 'Hola, estudiante UNSAAC',
+                      key: const Key('wallet_greeting'),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
 
-          const SizedBox(height: 4),
+                    const SizedBox(height: 4),
 
-          Text(
-            'Este es el resumen de tus finanzas en noviembre de 2026.',
-            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-          ),
+                    Text(
+                      'Este es el resumen de tus finanzas en noviembre de 2026.',
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
 
-          const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-          // Tarjeta del saldo con control de privacidad.
-          BlocSelector<MovementsBloc, MovementsState, WalletSummary?>(
-            selector: (state) => switch (state) {
-              MovementsReady(:final summary) => summary,
-              MovementsFailure(:final summary) => summary,
-              _ => null,
-            },
-            builder: (context, selectedSummary) =>
-                BlocBuilder<PrivacyCubit, PrivacyState>(
-                  builder: (context, privacyState) => BalanceCard(
-                    summary: selectedSummary ?? summary,
-                    hideBalance: privacyState.isHidden,
-                    onToggleVisibility: () =>
-                        context.read<PrivacyCubit>().toggle(),
-                  ),
-                ),
-          ),
+                    // Tarjeta del saldo con control de privacidad.
+                    BlocSelector<MovementsBloc, MovementsState, WalletSummary?>(
+                      selector: (state) => switch (state) {
+                        MovementsReady(:final summary) => summary,
+                        MovementsFailure(:final summary) => summary,
+                        _ => null,
+                      },
+                      builder: (context, selectedSummary) =>
+                          BlocBuilder<PrivacyCubit, PrivacyState>(
+                            builder: (context, privacyState) => BalanceCard(
+                              summary: selectedSummary ?? summary,
+                              hideBalance: privacyState.isHidden,
+                              onToggleVisibility: () =>
+                                  context.read<PrivacyCubit>().toggle(),
+                            ),
+                          ),
+                    ),
 
-          const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-          // Botones para registrar ingresos y egresos.
-          Row(
-            children: [
-              // Registrar ingreso de demostración.
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: () =>
-                      _addDemoMovement(context, MovementType.income),
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Ingreso'),
-                ),
-              ),
-
-              const SizedBox(width: 12),
-
-              // Registrar egreso de demostración.
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
-                      _addDemoMovement(context, MovementType.expense),
-                  icon: const Icon(Icons.remove_rounded),
-                  label: const Text('Egreso'),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 28),
-
-          // Encabezado del historial.
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Últimos movimientos',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-
-              // Funcionalidad del historial completo.
-              TextButton(
-                onPressed: () =>
-                    _showComingSoon(context, 'El historial completo'),
-                child: const Text('Ver todos'),
-              ),
-
-              // Menú de opciones del historial.
-              PopupMenuButton<String>(
-                tooltip: 'Opciones del historial',
-                icon: const Icon(Icons.more_vert_rounded),
-
-                onSelected: (value) {
-                  if (value == 'clear') {
-                    _confirmClearMovements(context);
-                  } else if (value == 'trash') {
-                    context.pushNamed('trash');
-                  }
-                },
-
-                itemBuilder: (context) => const [
-                  PopupMenuItem<String>(
-                    value: 'trash',
-                    child: Row(
+                    // Botones para registrar ingresos y egresos.
+                    Row(
                       children: [
-                        Icon(Icons.delete_outline),
-                        SizedBox(width: 12),
-                        Text('Papelera'),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'clear',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_sweep_outlined),
-                        SizedBox(width: 12),
-                        Text('Vaciar historial'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          // =====================================================
-          // RETO 4: CONTROLES PARA FILTRAR MOVIMIENTOS
-          // =====================================================
-          const SizedBox(height: 8),
-
-          // Observar únicamente el filtro seleccionado y
-          // si el estado permite cambiarlo.
-          //
-          // BlocSelector evita reconstruir estos controles
-          // cuando únicamente cambia el saldo o el guardado.
-          BlocSelector<
-            MovementsBloc,
-            MovementsState,
-            ({MovementFilter filter, bool enabled})
-          >(
-            selector: (state) {
-              return switch (state) {
-                // Permitir cambios cuando el resumen está listo.
-                MovementsReady(:final filter) => (
-                  filter: filter,
-                  enabled: true,
-                ),
-
-                // Conservar visualmente el filtro tras un error.
-                // El manejador actual solo acepta MovementsReady.
-                MovementsFailure(:final filter) => (
-                  filter: filter,
-                  enabled: false,
-                ),
-
-                // No permitir cambios durante la carga inicial.
-                _ => (filter: MovementFilter.all, enabled: false),
-              };
-            },
-
-            builder: (context, selection) {
-              return Wrap(
-                key: const Key('movement_filter_controls'),
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final filter in MovementFilter.values)
-                    ChoiceChip(
-                      key: Key('movement_filter_${filter.name}'),
-
-                      // Nombre que verá el usuario.
-                      label: Text(switch (filter) {
-                        MovementFilter.all => 'Todos',
-                        MovementFilter.income => 'Ingresos',
-                        MovementFilter.expense => 'Egresos',
-                      }),
-
-                      // Marcar el filtro actualmente seleccionado.
-                      selected: selection.filter == filter,
-
-                      // No consultar el repositorio directamente.
-                      // El cambio se solicita mediante un evento.
-                      onSelected: selection.enabled
-                          ? (isSelected) {
-                              if (!isSelected) return;
-
-                              context.read<MovementsBloc>().add(
-                                MovementsFilterChanged(filter),
-                              );
-                            }
-                          : null,
-                    ),
-                ],
-              );
-            },
-          ),
-
-          const SizedBox(height: 12),
-          const _MovementSearchField(),
-
-          const SizedBox(height: 4),
-
-          // Mostrar el progreso mientras se registra un movimiento.
-          // El saldo y el historial permanecen visibles.
-          if (isSaving) ...[
-            const LinearProgressIndicator(key: Key('movement_saving_progress')),
-
-            const SizedBox(height: 8),
-
-            const Text(
-              'Guardando...',
-              key: Key('movement_saving_text'),
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
-
-            const SizedBox(height: 12),
-          ],
-          if (isSyncing) ...[
-            const LinearProgressIndicator(key: Key('movement_sync_progress')),
-            const SizedBox(height: 8),
-            const Text('Sincronizando...', key: Key('movement_sync_text')),
-            const SizedBox(height: 12),
-          ],
-
-          // =====================================================
-          // RETO 4: LISTA FILTRADA CON BLOCSELECTOR
-          // =====================================================
-
-          // Seleccionar únicamente el resumen financiero y el
-          // filtro. Los cambios de isSaving no necesitan
-          // reconstruir innecesariamente la lista.
-          BlocSelector<
-            MovementsBloc,
-            MovementsState,
-            ({WalletSummary summary, MovementFilter filter, String query})?
-          >(
-            selector: (state) {
-              // Estado normal: utilizar el resumen y filtro
-              // proporcionados por MovementsReady.
-              if (state is MovementsReady) {
-                return (
-                  summary: state.summary,
-                  filter: state.filter,
-                  query: state.query,
-                );
-              }
-
-              // Reto 3: conservar los movimientos visibles
-              // cuando ocurre un error de operación.
-              if (state is MovementsFailure && state.summary != null) {
-                return (
-                  summary: state.summary!,
-                  filter: state.filter,
-                  query: state.query,
-                );
-              }
-
-              // No hay información financiera disponible.
-              return null;
-            },
-
-            builder: (context, selection) {
-              // No construir una lista si no existe resumen.
-              if (selection == null) {
-                return const SizedBox.shrink();
-              }
-
-              // Utilizar el getter visibleMovements del Reto 4.
-              //
-              // La lógica de filtrado permanece en MovementsReady,
-              // no se duplica dentro de la interfaz.
-              final visibleMovements = MovementsReady(
-                selection.summary,
-                filter: selection.filter,
-                query: selection.query,
-              ).visibleMovements;
-
-              // Caso 1: el historial completo está vacío.
-              if (!selection.summary.movements.any(
-                (movement) => !movement.isDeleted,
-              )) {
-                return _EmptyMovements(
-                  onCreate: () =>
-                      _addDemoMovement(context, MovementType.expense),
-                );
-              }
-
-              // Caso 2: existen movimientos, pero ninguno
-              // coincide con el filtro seleccionado.
-              if (visibleMovements.isEmpty) {
-                return Padding(
-                  key: const Key('movement_filter_empty'),
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Text(
-                      selection.query.trim().isEmpty
-                          ? 'No hay movimientos para este filtro.'
-                          : 'No hay movimientos que coincidan con la búsqueda.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                );
-              }
-
-              // Caso 3: mostrar los movimientos filtrados.
-              return ListView.builder(
-                key: const Key('movements_list'),
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: visibleMovements.length,
-                itemBuilder: (context, index) {
-                  final movement = visibleMovements[index];
-                  return Padding(
-                    key: ValueKey(movement.id),
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child:
-                        // Reto 1: mantener la edición.
-                        // Sesión 1: mantener la privacidad.
-                        BlocBuilder<PrivacyCubit, PrivacyState>(
-                          builder: (context, privacyState) {
-                            return MovementTile(
-                              key: Key('movement_tile_${movement.id}'),
-                              movement: movement,
-                              hideAmount: privacyState.isHidden,
-                              onTap: () => context.pushNamed(
-                                'movement-detail',
-                                pathParameters: {'id': movement.id},
-                              ),
-
-                              // Abrir el formulario de edición.
-                              onEdit: () {
-                                _editMovement(context, movement);
-                              },
-
-                              // Solicitar eliminación mediante el BLoC.
-                              onDelete: () {
-                                _confirmDelete(context, movement);
-                              },
-                            );
-                          },
+                        // Registrar ingreso de demostración.
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: () =>
+                                _addDemoMovement(context, MovementType.income),
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Ingreso'),
+                          ),
                         ),
-                  );
-                },
-              );
-            },
-          ),
 
-          const SizedBox(height: 12),
+                        const SizedBox(width: 12),
 
-          const WeatherCard(),
-          const SizedBox(height: 12),
-          const ExchangeCard(),
-          const SizedBox(height: 16),
-          // Estado de conexión con Firebase.
-          FirebaseStatusCard(status: firebaseStatus),
+                        // Registrar egreso de demostración.
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _addDemoMovement(context, MovementType.expense),
+                            icon: const Icon(Icons.remove_rounded),
+                            label: const Text('Egreso'),
+                          ),
+                        ),
+                      ],
+                    ),
 
-          const SizedBox(height: 16),
+                    const SizedBox(height: 28),
 
-          // Información de la aplicación.
-          Center(
-            child: Text(
-              'Datos de demostración · Wallet UNSAAC 1.0.0',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+                    // Encabezado del historial.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Últimos movimientos',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+
+                        // Funcionalidad del historial completo.
+                        TextButton(
+                          onPressed: () =>
+                              _showComingSoon(context, 'El historial completo'),
+                          child: const Text('Ver todos'),
+                        ),
+
+                        // Menú de opciones del historial.
+                        PopupMenuButton<String>(
+                          tooltip: 'Opciones del historial',
+                          icon: const Icon(Icons.more_vert_rounded),
+
+                          onSelected: (value) {
+                            if (value == 'clear') {
+                              _confirmClearMovements(context);
+                            } else if (value == 'trash') {
+                              context.pushNamed('trash');
+                            }
+                          },
+
+                          itemBuilder: (context) => const [
+                            PopupMenuItem<String>(
+                              value: 'trash',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete_outline),
+                                  SizedBox(width: 12),
+                                  Text('Papelera'),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<String>(
+                              value: 'clear',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete_sweep_outlined),
+                                  SizedBox(width: 12),
+                                  Text('Vaciar historial'),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+
+                    // =====================================================
+                    // RETO 4: CONTROLES PARA FILTRAR MOVIMIENTOS
+                    // =====================================================
+                    const SizedBox(height: 8),
+
+                    // Observar únicamente el filtro seleccionado y
+                    // si el estado permite cambiarlo.
+                    //
+                    // BlocSelector evita reconstruir estos controles
+                    // cuando únicamente cambia el saldo o el guardado.
+                    BlocSelector<
+                      MovementsBloc,
+                      MovementsState,
+                      ({MovementFilter filter, bool enabled})
+                    >(
+                      selector: (state) {
+                        return switch (state) {
+                          // Permitir cambios cuando el resumen está listo.
+                          MovementsReady(:final filter) => (
+                            filter: filter,
+                            enabled: true,
+                          ),
+
+                          // Conservar visualmente el filtro tras un error.
+                          // El manejador actual solo acepta MovementsReady.
+                          MovementsFailure(:final filter) => (
+                            filter: filter,
+                            enabled: false,
+                          ),
+
+                          // No permitir cambios durante la carga inicial.
+                          _ => (filter: MovementFilter.all, enabled: false),
+                        };
+                      },
+
+                      builder: (context, selection) {
+                        return Wrap(
+                          key: const Key('movement_filter_controls'),
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final filter in MovementFilter.values)
+                              ChoiceChip(
+                                key: Key('movement_filter_${filter.name}'),
+
+                                // Nombre que verá el usuario.
+                                label: Text(switch (filter) {
+                                  MovementFilter.all => 'Todos',
+                                  MovementFilter.income => 'Ingresos',
+                                  MovementFilter.expense => 'Egresos',
+                                }),
+
+                                // Marcar el filtro actualmente seleccionado.
+                                selected: selection.filter == filter,
+
+                                // No consultar el repositorio directamente.
+                                // El cambio se solicita mediante un evento.
+                                onSelected: selection.enabled
+                                    ? (isSelected) {
+                                        if (!isSelected) return;
+
+                                        context.read<MovementsBloc>().add(
+                                          MovementsFilterChanged(filter),
+                                        );
+                                      }
+                                    : null,
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 12),
+                    const _MovementSearchField(),
+
+                    const SizedBox(height: 4),
+
+                    // Mostrar el progreso mientras se registra un movimiento.
+                    // El saldo y el historial permanecen visibles.
+                    if (isSaving) ...[
+                      const LinearProgressIndicator(
+                        key: Key('movement_saving_progress'),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      const Text(
+                        'Guardando...',
+                        key: Key('movement_saving_text'),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+                    ],
+                    if (isSyncing) ...[
+                      const LinearProgressIndicator(
+                        key: Key('movement_sync_progress'),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Sincronizando...',
+                        key: Key('movement_sync_text'),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
+                    // =====================================================
+                  ],
+                ),
+                // RETO 4: LISTA FILTRADA CON BLOCSELECTOR
+                // =====================================================
+
+                // Seleccionar únicamente el resumen financiero y el
+                // filtro. Los cambios de isSaving no necesitan
+                // reconstruir innecesariamente la lista.
+                BlocSelector<
+                  MovementsBloc,
+                  MovementsState,
+                  ({
+                    WalletSummary summary,
+                    MovementFilter filter,
+                    String query,
+                  })?
+                >(
+                  selector: (state) {
+                    // Estado normal: utilizar el resumen y filtro
+                    // proporcionados por MovementsReady.
+                    if (state is MovementsReady) {
+                      return (
+                        summary: state.summary,
+                        filter: state.filter,
+                        query: state.query,
+                      );
+                    }
+
+                    // Reto 3: conservar los movimientos visibles
+                    // cuando ocurre un error de operación.
+                    if (state is MovementsFailure && state.summary != null) {
+                      return (
+                        summary: state.summary!,
+                        filter: state.filter,
+                        query: state.query,
+                      );
+                    }
+
+                    // No hay información financiera disponible.
+                    return null;
+                  },
+
+                  builder: (context, selection) {
+                    // No construir una lista si no existe resumen.
+                    if (selection == null) {
+                      return const SliverToBoxAdapter();
+                    }
+
+                    // Utilizar el getter visibleMovements del Reto 4.
+                    //
+                    // La lógica de filtrado permanece en MovementsReady,
+                    // no se duplica dentro de la interfaz.
+                    final visibleMovements = MovementsReady(
+                      selection.summary,
+                      filter: selection.filter,
+                      query: selection.query,
+                    ).visibleMovements;
+
+                    // Caso 1: el historial completo está vacío.
+                    if (!selection.summary.movements.any(
+                      (movement) => !movement.isDeleted,
+                    )) {
+                      return SliverToBoxAdapter(
+                        child: _EmptyMovements(
+                          onCreate: () =>
+                              _addDemoMovement(context, MovementType.expense),
+                        ),
+                      );
+                    }
+
+                    // Caso 2: existen movimientos, pero ninguno
+                    // coincide con el filtro seleccionado.
+                    if (visibleMovements.isEmpty) {
+                      return SliverToBoxAdapter(
+                        child: Padding(
+                          key: const Key('movement_filter_empty'),
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: Center(
+                            child: Text(
+                              selection.query.trim().isEmpty
+                                  ? 'No hay movimientos para este filtro.'
+                                  : 'No hay movimientos que coincidan con la búsqueda.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    // Caso 3: mostrar los movimientos filtrados.
+                    final hidden = context.select(
+                      (PrivacyCubit c) => c.state.isHidden,
+                    );
+                    final indices = <Key, int>{
+                      for (final (index, item) in visibleMovements.indexed)
+                        ValueKey(item.id): index,
+                    };
+                    return SliverList.builder(
+                      key: const Key('movements_list'),
+                      findChildIndexCallback: (key) => indices[key],
+                      itemCount: visibleMovements.length,
+                      itemBuilder: (context, index) {
+                        final movement = visibleMovements[index];
+                        return Padding(
+                          key: ValueKey(movement.id),
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: MovementTile(
+                            key: Key('movement_tile_${movement.id}'),
+                            movement: movement,
+                            hideAmount: hidden,
+                            onTap: () => context.pushNamed(
+                              'movement-detail',
+                              pathParameters: {'id': movement.id},
+                            ),
+
+                            // Abrir el formulario de edición.
+                            onEdit: () {
+                              _editMovement(context, movement);
+                            },
+
+                            // Solicitar eliminación mediante el BLoC.
+                            onDelete: () {
+                              _confirmDelete(context, movement);
+                            },
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+
+                SliverList.list(
+                  children: [
+                    const SizedBox(height: 12),
+
+                    const WeatherCard(),
+                    const SizedBox(height: 12),
+                    const ExchangeCard(),
+                    const SizedBox(height: 16),
+                    // Estado de conexión con Firebase.
+                    FirebaseStatusCard(status: firebaseStatus),
+
+                    const SizedBox(height: 16),
+
+                    // Información de la aplicación.
+                    Center(
+                      child: Text(
+                        'Datos de demostración · Wallet UNSAAC 1.0.0',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],

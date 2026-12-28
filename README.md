@@ -1,5 +1,5 @@
 
-# Wallet UNSAAC — Sesiones 01 a 07
+# Wallet UNSAAC — Sesiones 01 a 09
 
 Aplicación de finanzas personales desarrollada para el curso **Desarrollo de Software II (IF616BIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas de la Universidad Nacional de San Antonio Abad del Cusco (UNSAAC).
 
@@ -7,12 +7,12 @@ El proyecto integra temas y privacidad de importes, gestión financiera con BLoC
 autenticación con Firebase Authentication, navegación protegida con GoRouter y
 persistencia de movimientos con Cloud Firestore.
 
-La Sesión 05 añade consultas mensuales, borrado lógico y auditoría de
-escrituras. El modo local conserva el repositorio en memoria para pruebas.
+Las sesiones 05 a 09 incorporan consultas mensuales, papelera, sincronización,
+servicios REST, Panel financiero, pruebas, perfilado y revisión de seguridad. El modo local conserva el repositorio en memoria para pruebas.
 
 **Autor:** Timoteo Quispe Merma
 **Código universitario:** 224874
-**Rama integrada:** `sesion-05`
+**Referencia publicada:** `sesion-09-reto-3` · **Cierre local:** `sesion-09-cierre`
 
 
 ## 1. Estado del proyecto
@@ -25,9 +25,9 @@ escrituras. El modo local conserva el repositorio en memoria para pruebas.
 | Android Gradle Plugin | 9.3.1 |
 | Kotlin Gradle Plugin | 2.4.20 |
 | `flutter analyze` | Sin observaciones |
-| `flutter test --no-pub` | 188 pruebas aprobadas |
-| Reglas con Firebase Emulator Suite | 5 pruebas aprobadas |
-| Compilación Android | APK de depuración generado correctamente después de la migración a Material UI |
+| `flutter test --no-pub` | 340 aprobadas, 0 fallidas (cierre S9) |
+| Reglas con Firebase Emulator Suite | 23 aprobadas, 0 fallidas en demo |
+| Compilación Android | Ver resultado del cierre al final |
 | Plataforma verificada | Android, emulador Pixel 4 |
 
 La aplicación usa Firestore cuando Firebase está configurado y conserva un modo
@@ -76,7 +76,7 @@ Clonar el repositorio:
 ```bash
 git clone https://github.com/Timoteo369/wallet-unsaac.git
 cd wallet-unsaac
-git switch sesion-03
+git switch sesion-09-reto-3
 ```
 
 Instalar las dependencias:
@@ -2444,15 +2444,15 @@ una copia legible para contrastarla.
    Utilizar un AVD de práctica. Nunca distribuir el APK del flujo de prueba.
 8. [Cobertura](docs/cobertura.md): 2,728 de 3,105 líneas (87.86 %).
 9. [Informe de rendimiento](docs/informe_rendimiento.md): limitación del AVD
-   y protocolo para equipo físico. Falta recoger capturas de DevTools.
+   y protocolo para equipo físico. Se incorporaron mediciones de Android físico.
 10. Se revisaron selectores, listas y coste sin introducir optimizaciones sin medir.
 11. [Seguridad](docs/seguridad.md): controles y límites de la inspección local.
 12. Ofuscación, custodia de símbolos y límites documentados en seguridad.
 13. Se registró el flujo de perfilado y los datos que faltan.
-14. Pendiente la revisión por un par humano con la lista de seguridad.
+14. Revisión independiente recibida el 27/12/2026. Ver contraste al final.
 15. Se documentaron resultados y tres hallazgos priorizados. Los registros
     privados se conservan en ../evidencias_sesion_09/taller/.
-16. D5 técnico parcial hasta obtener la revisión y medición pendientes. La
+16. D5 pendiente de segunda verificación. La
     declaración de IA corresponde al estudiante. Codex asistió en la lectura,
     implementación, pruebas, ejecución y redacción. No se atribuye al estudiante
     la ejecución automatizada ni la revisión por pares.
@@ -2494,14 +2494,14 @@ JAVA_TOOL_OPTIONS=-Xmx768m firebase emulators:exec --only firestore --project de
 ```
 
 Si node_modules ya está instalado con el lock vigente basta ejecutar la última
-línea con el JDK indicado. Se ejecutaron 12 casos con éxito, 0 fallos y
+línea con el JDK indicado. En el taller se ejecutaron 12 casos con éxito, 0 fallos y
 apagado controlado del emulador Firestore. Los ocho casos previos de auditoría,
 papelera y validación se complementan con lectura propia frente a lectura
 ajena, acceso anónimo, tipos inválidos y listado y modificación entre cuentas.
 Las lecturas fuerzan origen servidor del emulador. Solo se usa el proyecto demo.
 La comprobación manual anterior observó el flujo de la interfaz y sincronización.
 Ahora se reproducen permisos negativos con identidades sintéticas y reglas
-locales. Queda pendiente el cotejo de reglas desplegadas. No hubo despliegue.
+locales. El cotejo posterior figura en seguridad. No hubo despliegue.
 
 ## Sesión 09 · Reto 2 · Benchmark reproducible
 
@@ -2537,7 +2537,54 @@ una credencial privilegiada que exigiera rotar o reescribir el historial.
 Se mantuvieron los registros fuera de Git. El taller y los retos no acreditan
 por sí solos la sustentación. La captura del Panel en debug no reemplaza la
 medición en modo profile. Se mantienen abiertas la revisión por pares, la
-verificación autorizada de reglas publicadas, el perfilado en hardware físico
+verificación autorizada de reglas publicadas, la comprobación de restricciones de API
 y la declaración personal del estudiante.
 
 Resultado de instalación: APK debug normal compilado en 35.9 s y actualizado mediante ADB con -r en Pixel_4. Se comprobó el paquete y se conservó la fecha de primera instalación. Gradle y AVD detenidos. Las validaciones personales de release y revisión D5 continúan pendientes.
+
+
+### Sesión 09 · Actualización de evidencias del 26/12/2026
+
+El estudiante perfiló el Panel en Nubia Neo 3 GT 5G con 11 movimientos.
+En la base, 1830 de 1832 cuadros cumplieron ambos presupuestos individuales
+(99,89 %). Con seguimiento avanzado hubo cinco excesos de UI en 1315 cuadros.
+Raster permaneció dentro de 16,67 ms en ambas muestras. Los recorridos fueron
+distintos. [Mediciones, método y límites](docs/informe_rendimiento.md).
+
+Antes del cierre se registraron 332/332 pruebas, integración Android 2/2, análisis limpio,
+2728/3105 líneas (87,86 %), reglas locales 12/12, mediciones de Linux
+directo y compute, auditoría Gitleaks 8.24.3, instalación debug en Pixel_4 y
+cuatro ramas publicadas. Las evidencias privadas incluyen 17 PNG y 5 JSON.
+Se omitió la vista general 04 de DevTools por contener información de conexión.
+Este registro precede al contraste del 27/12. La declaración de IA sigue a cargo del estudiante.
+
+## Sesión 09 · Cierre técnico local
+
+La revisión del 27/12/2026 sobre `fe16bd641f81cb66c85fc57fac41a1d77f944852` fue validada por la revisora con asistencia de Claude y Claude Code. En Windows 11, Core i7-1165G7 y 11,8 GiB, Flutter 3.47.5 y Dart 3.13.4, el análisis terminó limpio en 46,3 s. Pasaron 332 pruebas en 5:23 y 12 de reglas, sin fallos. Cambiaron dependencias transitivas respecto de Linux. La revisora no repitió integración ni cobertura. Sus cuatro experimentos Flutter y dos de reglas pasaron al detectar los defectos en la base aislada. Ningún hallazgo crítico.
+
+| Hallazgo y prioridad | Reproducción y causa | Cambio y comprobación local |
+|---|---|---|
+| R-01 media | StateError escapaba de on Exception. La edición sintética quedaba en 99 con sincronización activa, ignoraba datos posteriores y fallaba una segunda restauración. El Panel descartaba el resumen. | WalletException en mapeador y repositorios. MovementsBloc separa datos confirmados y pendientes, serializa ediciones y descarta respuestas de otra sesión. TrashPage bloquea por ID y DashboardPage conserva el resumen ante escritura fallida. Siete casos en test/revision_cierre_test.dart con repositorios en memoria, incluidos rechazo, recuperación, concurrencia, sesión y restauración. |
+| R-02 media | La lista anidada con shrinkWrap medía todas las filas. | WalletHomePage usa CustomScrollView y SliverList con claves e índices por ID y privacidad compartida. En 800 × 1600 a escala 1, 500 → 12 filas iniciales, 488 menos (97,6 %). Se comprobó desplazamiento, presencia de acciones, búsqueda, privacidad y filtro. Medición de widgets, sin estimar FPS. |
+| R-03 baja | El propietario podía guardar campos arbitrarios en users/{uid}. Terceros y anónimos estaban bloqueados. | firestore.rules deniega el padre. rules-tests/firestore.rules.test.mjs verifica aislamiento, transacciones, límites y autoría en demo. Despliegue pendiente. |
+
+**Estado de cada hallazgo: Corregido, pendiente de nueva verificación por la revisora.**
+Las pruebas de la revisora detectan defectos en la versión original. Para repetir el contraste ejecutar
+`flutter test --concurrency=1 test/revision_cierre_test.dart` y
+`firebase emulators:exec --project demo-wallet-unsaac-s5-rules --only firestore 'npm --prefix rules-tests test'`
+con las dependencias instaladas. Ver [cobertura](docs/cobertura.md), [rendimiento](docs/informe_rendimiento.md) y [seguridad](docs/seguridad.md).
+Para revisar las correcciones tras la publicación, ejecutar `git fetch origin sesion-09-cierre` y `git switch --detach FETCH_HEAD` en una copia de revisión.
+
+### Validación del cierre en Arch Linux
+
+Análisis limpio (6,6 s). Se ejecutaron 340 pruebas Flutter en 3:16 con cobertura y concurrencia 1, incluidas las 332 anteriores y ocho nuevas. Se cubrieron 2 771 de 3 151 líneas (87,94 %). En el emulador Firestore pasaron los 12 casos originales y 11 nuevos, sin fallos. Se amplió el límite del benchmark a 300 s, se corrigió la confirmación de vaciado para explicar la restauración desde la papelera y se documentó el respaldo Android. El cotejo de Firebase se refiere a las reglas anteriores.
+
+En Pixel_4 se ejecutó integration_test/app_test.dart con identidad simulada y repositorio en memoria. El controlador externo perdió conexión. Al repetir el flujo, el registro del proceso Android mostró éxito al recorrer acceso, Billetera y Panel en 16 s (+2 incluye el desmontaje). El AVD elevó automáticamente la memoria de 768 a 2560 MiB. Tras apagarlo se recompiló lib/main.dart en debug en 44,9 s sin claves REST privadas. Gradle advirtió que firebase_core aún aplica Kotlin Gradle Plugin. Evaluar su compatibilidad antes de actualizar Flutter.
+
+Para instalar la compilación normal con el AVD ya iniciado usar `adb -s emulator-5554 install -r --no-streaming build/app/outputs/flutter-apk/app-debug.apk`. Verificar el serial con `adb devices` antes de instalar.
+
+El APK normal se actualizó mediante ADB en Pixel_4. Se verificó pe.edu.unsaac.wallet_unsaac con fecha de instalación original del 05/12/2026 y actualización del 27/12/2026. ADB terminó sin dispositivos conectados. Esta comprobación de paquete no valida movimientos contra el servicio real.
+
+### Inspección visual del autor en Pixel_4
+
+El autor revisó Billetera y Panel y confirmó que se conservaron los saldos y los 11 movimientos financieros. R-01, R-02 y R-03 siguen pendientes de nueva verificación independiente por la revisora.

@@ -1,6 +1,6 @@
 # Cobertura de líneas D5
 
-332 pruebas aprobadas en 2:44 con flutter test --coverage --concurrency=1.
+Base publicada del taller · 332 pruebas aprobadas en 2:44 con flutter test --coverage --concurrency=1.
 
 | Alcance | Cubiertas | Instrumentadas | Porcentaje |
 |---|---:|---:|---:|
@@ -25,3 +25,25 @@ Se ejercitan sesión, credenciales incorrectas, recuperación, CRUD y papelera,
 filtros y gráficas, privacidad, caché y traducción de errores REST. Siguen
 pendientes el flujo con proveedor real en entorno autorizado y los fallos de
 plataforma. El reporte privado permite localizar DA con contador cero.
+
+## Cierre local · suite completa con una ejecución a la vez
+
+| Alcance | Cubiertas | Instrumentadas | Porcentaje |
+|---|---:|---:|---:|
+| Global | 2771 | 3151 | 87.94 % |
+| auth | 469 | 565 | 83.01 % |
+| core y arranque | 314 | 331 | 94.86 % |
+| dashboard | 526 | 540 | 97.41 % |
+| exchange | 85 | 89 | 95.51 % |
+| service_access | 67 | 70 | 95.71 % |
+| wallet | 1153 | 1389 | 83.01 % |
+| weather | 157 | 167 | 94.01 % |
+| auth_bloc.dart | 84 | 107 | 78.50 % |
+| dashboard_data.dart | 95 | 95 | 100.00 % |
+| dashboard_page.dart | 194 | 201 | 96.52 % |
+| weather_bloc.dart | 18 | 23 | 78.26 % |
+| movements_bloc.dart | 169 | 189 | 89.42 % |
+| wallet_home_page.dart | 284 | 336 | 84.52 % |
+| trash_page.dart | 36 | 41 | 87.80 % |
+
+Los ocho casos de revisión se incluyen en la suite. La revisora no volvió a medir cobertura. Se conservan los límites del informe base.

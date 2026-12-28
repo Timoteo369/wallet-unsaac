@@ -23,7 +23,7 @@ void main() {
 
     await tester.dragUntilVisible(
       find.text('Firebase: no configurado (modo local)'),
-      find.byType(ListView).first,
+      find.byType(Scrollable).first,
       const Offset(0, -250),
     );
     await tester.pumpAndSettle();

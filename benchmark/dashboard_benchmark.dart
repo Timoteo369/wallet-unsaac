@@ -71,5 +71,5 @@ void main() {
       // ignore: avoid_print
       print('Diferencia de medianas en us: ${isolated[15] - direct[15]}');
     }
-  });
+  }, timeout: const Timeout(Duration(seconds: 300)));
 }

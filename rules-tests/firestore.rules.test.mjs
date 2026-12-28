@@ -240,3 +240,35 @@ test('S9: una cuenta no puede listar ni escribir en otra ruta', async () => {
   const own = await assertSucceeds(ownerDocument().get({source:'server'}));
   assert.equal(own.data().amount, 10);
 });
+
+test('R-03: propietario no crea ni lee ni altera el documento padre', async () => {
+  const parent = environment.authenticatedContext(uid).firestore().doc('users/' + uid);
+  await assertFails(parent.set({rol:'admin',saldo:-1}));
+  await assertFails(parent.get({source:'server'}));
+  await environment.withSecurityRulesDisabled(async ctx => {
+    await ctx.firestore().doc('users/' + uid).set({fixture:true});
+  });
+  await assertFails(parent.update({rol:'admin'}));
+});
+for (const actor of ['otra cuenta','anónimo']) {
+  test('R-03: acceso al padre denegado para ' + actor, async () => {
+    const db = (actor === 'anónimo' ? environment.unauthenticatedContext() : environment.authenticatedContext('other')).firestore();
+    await assertFails(db.doc('users/' + uid).get({source:'server'}));
+    await assertFails(db.doc('users/' + uid).set({rol:'admin'}));
+  });
+}
+test('R-03: crea y lee un movimiento aunque el padre esté bloqueado', async () => {
+  const tx = ownerDocument();
+  await assertSucceeds(tx.set(validDocument()));
+  assert.equal((await assertSucceeds(tx.get({source:'server'}))).data().amount,10);
+});
+for(const [label,patch] of [
+  ['cero',{amount:0}],['límite superior',{amount:1000001}],
+  ['título largo',{title:'x'.repeat(121)}],['categoría larga',{category:'x'.repeat(61)}],
+  ['autor falso',{createdBy:'other'}],['creación falsa',{createdAt:new Date(2000,0,1)}],
+  ['actualización falsa',{updatedAt:new Date(2000,0,1)}]
+]){
+  test('R-03: deniega ' + label,async()=>{
+    await assertFails(ownerDocument().set({...validDocument(),...patch}));
+  });
+}

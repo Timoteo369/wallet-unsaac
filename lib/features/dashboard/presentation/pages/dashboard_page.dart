@@ -24,7 +24,12 @@ class DashboardPage extends StatelessWidget {
       child: BlocSelector<MovementsBloc, MovementsState, _Source>(
         selector: (state) => switch (state) {
           MovementsReady(:final summary) => (summary: summary, error: null),
-          MovementsFailure(:final message) => (summary: null, error: message),
+          MovementsFailure(:final message, :final summary) => (
+            summary: message == MovementsBloc.loadFailureMessage
+                ? null
+                : summary,
+            error: message,
+          ),
           _ => (summary: null, error: null),
         },
         builder: (_, source) => _Panel(source: source),
@@ -145,7 +150,7 @@ class _PanelState extends State<_Panel> {
   @override
   Widget build(BuildContext context) {
     final error = widget.source.error;
-    if (error != null) {
+    if (error != null && data == null) {
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -182,6 +187,13 @@ class _PanelState extends State<_Panel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (error != null)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(error),
+                  ),
+                ),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,

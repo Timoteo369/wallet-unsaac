@@ -64,7 +64,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     emit(const MovementsLoading());
     _watchSubscription = _repository.watchSummary().listen(
       (summary) {
-        if (!isClosed && _pendingEdits.isEmpty) {
+        if (!isClosed && generation == _sessionGeneration) {
           add(MovementsSummaryArrived(generation, summary));
         }
       },
@@ -79,9 +79,24 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     Emitter<MovementsState> emit,
   ) {
     if (event.generation != _sessionGeneration || _watchedUid == null) return;
-    // Local Firestore snapshots may precede server confirmation. Keep the
-    // confirmed base until all writes finish, then accept the next snapshot.
-    if (_pendingEdits.isNotEmpty) return;
+    // Un eco optimista no confirma la escritura. Conservar los demás
+    // cambios del flujo, incluso si una edición está esperando respuesta.
+    if (_pendingEdits.isNotEmpty) {
+      final confirmed = {
+        for (final item in _confirmedSummary!.movements) item.id: item,
+      };
+      final reconciled = WalletSummary(
+        movements: [
+          for (final item in event.summary.movements)
+            if (_pendingEdits.containsValue(item))
+              confirmed[item.id] ?? item
+            else
+              item,
+        ],
+      );
+      if (reconciled != _confirmedSummary) _confirmedSummary = reconciled;
+      return;
+    }
     _confirmedSummary = event.summary;
     final filter = switch (state) {
       MovementsReady(:final filter) => filter,
@@ -286,14 +301,18 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     _editQueue = completion.future;
     try {
       await previous;
+      final revision = _confirmedSummary;
       if (generation != _sessionGeneration || emit.isDone) return;
       final updated = await _repository.updateMovement(event.movement);
       if (generation != _sessionGeneration || emit.isDone) return;
-      _confirmedSummary = updated;
+      if (identical(revision, _confirmedSummary) ||
+          _confirmedSummary == updated) {
+        _confirmedSummary = updated;
+      }
       _pendingEdits.remove(editId);
       emit(
         MovementsReady(
-          _withPending(updated),
+          _withPending(_confirmedSummary!),
           filter: _currentFilter(),
           query: _searchQuery,
           isSyncing: _pendingEdits.isNotEmpty,
@@ -312,6 +331,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
         ),
       );
     } finally {
+      if (generation == _sessionGeneration) _pendingEdits.remove(editId);
       completion.complete();
     }
   }
@@ -371,15 +391,19 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
 
     final generation = _sessionGeneration;
     try {
+      final prior = _confirmedSummary;
       final updatedSummary = await operation();
 
       if (emit.isDone || generation != _sessionGeneration) return;
-      if (_pendingEdits.isEmpty) _confirmedSummary = updatedSummary;
+      if (identical(prior, _confirmedSummary)) {
+        _confirmedSummary = updatedSummary;
+      }
 
       // Actualizar los datos sin restablecer el filtro.
       emit(
         MovementsReady(
-          updatedSummary,
+          _withPending(_confirmedSummary!),
+          isSyncing: _pendingEdits.isNotEmpty,
           filter: currentFilter(),
           query: _searchQuery,
         ),
@@ -392,7 +416,10 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       emit(
         MovementsFailure(
           failureMessage,
-          summary: availableSummary,
+          summary: _confirmedSummary == null
+              ? availableSummary
+              : _withPending(_confirmedSummary!),
+          isSyncing: _pendingEdits.isNotEmpty,
           filter: currentFilter(),
           query: _searchQuery,
         ),

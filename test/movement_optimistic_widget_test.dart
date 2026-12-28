@@ -61,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     bloc.add(MovementUpdated(original.copyWith(amount: 20)));
     await tester.pump();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -450));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -450));
     await tester.pump();
     expect(find.byKey(const Key('movement_sync_text')), findsOneWidget);
     expect(find.byKey(const Key('movement_sync_progress')), findsOneWidget);

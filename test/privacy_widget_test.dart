@@ -18,7 +18,7 @@ Future<void> mostrarElemento(
   Finder elemento, {
   required double desplazamiento,
 }) async {
-  final lista = find.byType(ListView).first;
+  final lista = find.byType(Scrollable).first;
 
   // Realizar un máximo de 12 desplazamientos.
   for (

@@ -80,7 +80,7 @@ void main() {
     final footer = find.text('Firebase: no configurado (modo local)');
     await tester.dragUntilVisible(
       footer,
-      find.byType(ListView).first,
+      find.byType(Scrollable).first,
       const Offset(0, -250),
     );
     await tester.pumpAndSettle();
@@ -106,7 +106,7 @@ void main() {
     final tile = find.byKey(const Key('movement_tile_tx-001'));
     await tester.dragUntilVisible(
       tile,
-      find.byType(ListView).first,
+      find.byType(Scrollable).first,
       const Offset(0, -250),
     );
     await tester.tap(tile);

@@ -1,3 +1,4 @@
+import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_exception.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_unsaac/features/wallet/data/mappers/movement_firestore_mapper.dart';
@@ -158,7 +159,7 @@ void main() {
       () => MovementFirestoreMapper.toUpdateMap(auditMovement, 'uid-real', {
         'createdAt': Timestamp.now(),
       }),
-      throwsStateError,
+      throwsA(isA<WalletException>()),
     );
   });
 

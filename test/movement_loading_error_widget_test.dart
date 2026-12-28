@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Todavía no registraste movimientos.'), findsNothing);
     repository.firstLoad.complete(const WalletSummary(movements: []));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
     await tester.pumpAndSettle();
     expect(find.text('Todavía no registraste movimientos.'), findsOneWidget);
   });

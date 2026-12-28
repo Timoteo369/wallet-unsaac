@@ -60,6 +60,9 @@ void main() {
         .state<ScrollableState>(find.byType(Scrollable).first)
         .position;
     position.jumpTo(bottom ? position.maxScrollExtent : 0);
+    // El encabezado diferido ajusta la extensión al medir las tarjetas.
+    await tester.pump();
+    if (bottom) position.jumpTo(position.maxScrollExtent);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(

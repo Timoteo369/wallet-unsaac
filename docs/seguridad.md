@@ -1,14 +1,13 @@
 # Seguridad y revisión D5 · Sesión 09
 
 Alcance: inspección estática local de reglas, aplicación y archivos Git.
-No se hizo lectura administrativa del proyecto activo ni despliegue. Pendiente
-comparar en la consola autorizada el conjunto de reglas activo con firestore.rules.
+No se hizo lectura administrativa del proyecto activo ni despliegue. La comparación manual posterior se documenta al final.
 
 | Control | Evidencia y acción |
 | --- | --- |
 | Aislamiento | owns(uid) exige sesión y coincidencia con la ruta. Transacciones con campos permitidos, monto numérico positivo acotado, tipo y fecha validados. Auditoría y restauración restringidas. Se deniega el borrado físico. |
-| Perfil | El propietario puede escribir su documento de usuario. Revisar el esquema de campos del perfil antes de confiar en atributos de autorización. |
-| Configuración | firebase_options.dart identifica la app Android. La clave cliente Firebase es configuración pública del SDK. Restricciones efectivas de API y de paquete/firma pendientes de comprobación en consola. .gitignore excluye configuración nativa, cuentas de servicio y firma privada. |
+| Perfil | En la versión publicada el propietario podía escribir su documento de usuario. Revisar el esquema de campos del perfil antes de confiar en atributos de autorización. |
+| Configuración | firebase_options.dart identifica la app Android. La clave cliente Firebase es configuración pública del SDK. Ver evidencia posterior de restricciones al final. .gitignore excluye configuración nativa, cuentas de servicio y firma privada. |
 | Identidad | AuthBloc escucha la sesión, gestiona salida y pérdida de acceso. GoRouter protege el panel y el BLoC financiero cambia de usuario cancelando el flujo anterior. El simulador de integración inyecta repositorios, nunca credenciales de producción. |
 | REST | ApiConfig lee definiciones de compilación. HTTPS, tiempo límite, errores tipados y reintentos limitados. GitHub restringe destino y redirecciones. Revisar siempre el destino de cualquier URL configurable antes de inyectar una clave. |
 | Privacidad | El panel oculta gráficos e importes. El CSV confirmado usa categorías y totales filtrados. El contenido ya copiado sobrevive al cambio de privacidad y puede sincronizarse. Evitar etiquetas personales y reemplazar la copia por texto inocuo. |
@@ -36,7 +35,7 @@ nombres Dart y no cifra secretos, reglas ni tráfico. Conservar los símbolos
 de cada versión y ABI en almacenamiento privado con acceso limitado y copia
 de respaldo para flutter symbolize. Nunca publicar símbolos, firma ni claves.
 
-## Revisión humana pendiente
+## Protocolo original de revisión humana
 
 El par debe anotar fecha, nombre, SHA y entorno. Debe ejecutar flutter analyze
 y flutter test --concurrency=1, contrastar aislamiento de cuentas, privacidad,
@@ -81,3 +80,29 @@ indebido, detener publicación, revocar o restringir en origen, sustituir,
 comprobar el rechazo anterior y revisar auditoría. No incluir el valor en
 incidencias. Reescribir historial requiere coordinación y autorización específica.
 No se rotaron claves ni se alteró producción.
+
+## Actualización de evidencias y revisión independiente
+
+El perfilado Android físico ya dispone de dos trazas y capturas alternativas
+[analizadas en el informe](informe_rendimiento.md). Se omitió 04_devtools.png
+por exponer el token de conexión de VM Service. Las trazas se mantienen privadas.
+
+La revisión independiente del 27/12 confirmó R-01 a R-03. Los tres riesgos iniciales de Codex se mantienen diferenciados de esos hallazgos. Quedan la nueva comprobación de las correcciones y la declaración personal de IA.
+
+### Inspección manual del titular · Firebase
+
+La copia de consola coincide byte a byte con las reglas anteriores al cierre (SHA-256 `9865dcae40c0d5416749443d7082cee63c1e5ee1ff21a0c72afbfef2c685253c`). Según las evidencias del titular, está habilitado correo y contraseña y se registró Android con paquete pe.edu.unsaac.wallet_unsaac. No se observaron huellas SHA-1 ni SHA-256 en Firebase. La clave Android admite 25 API sin restricción de aplicación. De las 12 cuotas y límites de Identity Toolkit mostrados, ninguno superaba el 90 % en el valor actual ni en los siete días visibles. El alcance excluye una auditoría completa de IAM y de otras claves. Evaluar restricciones de paquete, firma y API en un entorno de prueba antes de cualquier cambio autorizado.
+
+### R-03 · Cambio exclusivamente local
+
+La autenticación y el perfil utilizan Firebase Auth. El repositorio usa users/{uid} como ruta hacia transactions. La revisión de código, scripts, pruebas y documentación no identificó un consumidor de campos del documento padre. Se rechazan incluso lecturas y escrituras del propietario sobre el padre. Las transacciones conservan aislamiento, auditoría, borrado lógico y restauración. La copia desplegada corresponde al estado previo. No se desplegaron reglas ni se modificó la consola. Antes de un despliegue autorizado, comprobar clientes externos y repetir el cotejo.
+
+### Respaldo Android
+
+El manifiesto principal omite allowBackup y reglas explícitas de extracción. Se usan preferencias de tema y caché meteorológica, además de la posible persistencia del SDK Firestore y la sesión de autenticación. No se verificó qué incluye el sistema en cada transporte. Tratar bases, archivos y preferencias como sensibles. Evaluar exclusión de cachés financieras y sesión tanto en nube como en transferencia entre equipos, permitiendo únicamente preferencias inocuas tras probar reinstalación, migración y recuperación. Excluir datos puede perder cambios locales pendientes y exigir autenticarse de nuevo. Se conserva el manifiesto actual.
+
+### Verificación local de reglas
+
+Se ejecutaron 23 pruebas con el emulador local demo, incluidas las 12 existentes. Los 11 casos adicionales cubren el padre, la operación permitida en la subcolección, monto cero o superior a un millón, título de 121 caracteres, categoría de 61 y autor o marcas de auditoría falsificadas. Todos pasaron. El emulador se detuvo al concluir.
+
+La política de respaldo es una recomendación derivada de la inspección local. Las capturas de consola corresponden a una fecha y una clave concretas. El cotejo queda limitado a la copia facilitada, sin nueva consulta administrativa.
