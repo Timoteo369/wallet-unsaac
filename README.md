@@ -2592,3 +2592,190 @@ El autor revisó Billetera y Panel y confirmó que se conservaron los saldos y l
 El autor desplegó en producción las reglas corregidas de Firestore tras aprobar las 23 pruebas del emulador. Firebase CLI informó `Deploy complete!` y devolvió código 0. La copia obtenida de la consola coincidió con `firestore.rules` en contenido y SHA-256. El [informe de seguridad](docs/seguridad.md) detalla el cambio y su alcance.
 
 Después del despliegue, el autor comprobó visualmente los saldos, los totales y los 11 movimientos del Panel sin errores de permisos visibles. La comprobación se limitó a visualizar los datos. No se hicieron escrituras ni se descartó el uso de la caché local.
+
+## Sesión 10 · Taller · Empaquetado, firma y validación release
+
+### Objetivo
+
+Preparar Wallet UNSAAC para su distribución en Android mediante
+versionado, firma digital propia, generación de artefactos release,
+verificación de integridad y pruebas funcionales en un dispositivo físico.
+
+### Entorno de trabajo
+
+| Componente | Configuración |
+| --- | --- |
+| Sistema operativo | Arch Linux |
+| Memoria RAM | 7,4 GiB |
+| Flutter | 3.50.1 stable |
+| Dart | 3.14.0 |
+| Java | OpenJDK 17.0.21.1 |
+| Dispositivo físico | Nubia Neo 3 GT 5G |
+| Sistema móvil | Android 16, API 36 |
+| Paquete Android | pe.edu.unsaac.wallet_unsaac |
+| Rama base | sesion-09-cierre |
+| Commit base | a65c27b5c901405ba2c05df0215a5f2974323c15 |
+
+### Versionado
+
+Se actualizó pubspec.yaml de 1.0.0+1 a 10.0.0+10.
+
+- versionName: 10.0.0.
+- versionCode: 10.
+- minSdk: 24.
+- targetSdk: 36.
+
+### Firma digital y protección de credenciales
+
+Se generó un almacén privado JKS con keytool, utilizando una clave
+RSA de 2048 bits, certificado autofirmado SHA256withRSA, alias
+wallet-unsaac y validez de 10000 días, hasta el 14/05/2054.
+
+Se configuró android/app/build.gradle.kts para utilizar la firma
+release en lugar de la firma debug.
+
+Los archivos privados permanecen fuera del control de versiones:
+
+- android/key.properties.
+- android/keystore/wallet-unsaac.jks.
+
+El directorio del keystore tiene permisos 700 y los archivos
+privados tienen permisos 600.
+
+Se proporciona android/key.properties.example como plantilla,
+sin contraseñas reales. Cada desarrollador debe configurar
+sus propias credenciales autorizadas.
+
+Durante la configuración inicial se detectó un bloque plugins
+duplicado en build.gradle.kts. Se corrigió y signingReport
+finalizó correctamente en 24 segundos.
+
+### Generación de artefactos
+
+Comandos utilizados:
+
+```bash
+flutter build apk --release
+flutter build appbundle --release
+```
+
+| Artefacto | Tamaño informado por Flutter | Tiempo Gradle |
+| --- | ---: | ---: |
+| app-release.apk | 57,7 MB | 273,1 s |
+| app-release.aab | 58,2 MB | 8,6 s |
+
+Rutas de salida:
+
+- build/app/outputs/flutter-apk/app-release.apk
+- build/app/outputs/bundle/release/app-release.aab
+
+Las compilaciones finalizaron correctamente. Se conservó la
+advertencia de compatibilidad futura de firebase_core con KGP.
+No se actualizaron dependencias fuera del alcance del taller.
+
+### Verificación de firma e integridad
+
+Se verificó el APK mediante apksigner y el AAB mediante
+jarsigner y keytool.
+
+- APK: firma válida mediante APK Signature Scheme v2.
+- AAB: jarsigner informó jar verified y código de salida 0.
+- Ambos artefactos presentan el mismo certificado de firma.
+- Las sumas SHA-256 de ambos archivos fueron verificadas.
+
+El AAB presentó advertencias por certificado autofirmado,
+ausencia de timestamp, atributos POSIX e inconsistencias
+de lectura entre JarFile y JarInputStream. Se conservaron
+los registros originales. La verificación local no acredita
+por sí sola la aceptación del AAB en Google Play.
+
+### Instalación en dispositivo físico
+
+Se comprobó que la aplicación previamente instalada utilizaba
+un certificado Android Debug diferente del certificado release.
+
+El intento de actualización mediante adb install -r produjo
+INSTALL_FAILED_UPDATE_INCOMPATIBLE, debido a la diferencia
+entre las firmas.
+
+Tras comprobar la existencia de los movimientos en Firestore,
+se realizó una instalación limpia del APK release.
+
+ADB informó Success y se verificaron versionName 10.0.0
+y versionCode 10.
+
+La aplicación presentó la pantalla de inicio de sesión.
+Después de autenticarse se recuperaron los 11 movimientos
+originales, con saldo de S/ 1083,90.
+
+La recuperación de datos remotos no implica conservación
+de todos los datos locales de la instalación anterior.
+
+### Pruebas funcionales en release
+
+| ID | Prueba | Resultado |
+| --- | --- | --- |
+| PF-01 | Autenticación y recuperación de movimientos | Aprobada |
+| PF-02 | Registro de ingreso de S/ 10,00 | Aprobada |
+| PF-03 | Edición del ingreso a S/ 20,00 | Aprobada |
+| PF-04 | Eliminación lógica y papelera | Aprobada |
+| PF-05 | Restauración y persistencia del movimiento | Aprobada |
+| PF-06 | Filtros de ingresos y egresos | Aprobada |
+| PF-07 | Ocultación de importes y gráficas por privacidad | Aprobada |
+| PF-08 | Exportación del resumen CSV al portapapeles | Aprobada |
+
+### Resultados financieros observados
+
+| Operación | Movimientos activos | Saldo |
+| --- | ---: | ---: |
+| Recuperación inicial | 11 | S/ 1083,90 |
+| Registro de ingreso | 12 | S/ 1093,90 |
+| Edición del ingreso | 12 | S/ 1103,90 |
+| Eliminación lógica | 11 | S/ 1083,90 |
+| Restauración | 12 | S/ 1103,90 |
+| Comprobación de persistencia | 12 | S/ 1103,90 |
+
+El filtro de ingresos mostró nueve movimientos por S/ 1731,90.
+El filtro de egresos mostró tres movimientos por S/ 628,00.
+
+El resumen CSV presentó siete categorías cuya suma fue
+S/ 2359,90, coincidente con el importe total del Panel.
+
+Las categorías Otros y otros permanecen diferenciadas por
+mayúsculas y minúsculas. No se modificó este comportamiento.
+
+### Regresión automatizada
+
+```bash
+flutter analyze
+flutter test --concurrency=1
+git diff --check
+```
+
+| Indicador | Resultado |
+| --- | --- |
+| Pruebas base | 340/340 |
+| Pruebas finales | 340/340 |
+| Pruebas fallidas | 0 |
+| Duración de pruebas finales | 1 min 57 s |
+| Análisis estático final | Sin observaciones, 6,8 s |
+| Pruebas funcionales release | 8/8 |
+| Comprobación de diferencias Git | Sin errores |
+
+### Evidencias y alcance
+
+Se conservaron 28 capturas PNG y los registros técnicos
+fuera del repositorio, en evidencias_sesion_10/taller.
+
+No se publican contraseñas, keystores, registros privados
+ni archivos de configuración de firma reales.
+
+El taller acredita la generación y verificación local
+de los artefactos release y la ejecución de las pruebas
+funcionales descritas. No acredita una publicación efectiva
+en Google Play ni una auditoría integral de seguridad.
+
+La implementación se realizó manualmente por el estudiante,
+con asistencia de ChatGPT para la orientación técnica,
+los comandos, la configuración y la documentación,
+sin utilizar Codex durante este taller.

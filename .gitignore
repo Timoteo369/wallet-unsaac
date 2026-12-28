@@ -77,3 +77,6 @@ android/key.properties
 **/service-account.json
 **/service-account*.json
 **/*firebase-adminsdk*.json
+
+# Keystore privado de Android
+/android/keystore/
