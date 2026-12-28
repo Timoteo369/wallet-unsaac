@@ -2452,7 +2452,7 @@ una copia legible para contrastarla.
 14. Revisión independiente recibida el 27/12/2026. Ver contraste al final.
 15. Se documentaron resultados y tres hallazgos priorizados. Los registros
     privados se conservan en ../evidencias_sesion_09/taller/.
-16. D5 pendiente de segunda verificación. La
+16. D5 cerrado por el autor tras la revisión inicial y las regresiones. La
     declaración de IA corresponde al estudiante. Codex asistió en la lectura,
     implementación, pruebas, ejecución y redacción. No se atribuye al estudiante
     la ejecución automatizada ni la revisión por pares.
@@ -2501,7 +2501,7 @@ ajena, acceso anónimo, tipos inválidos y listado y modificación entre cuentas
 Las lecturas fuerzan origen servidor del emulador. Solo se usa el proyecto demo.
 La comprobación manual anterior observó el flujo de la interfaz y sincronización.
 Ahora se reproducen permisos negativos con identidades sintéticas y reglas
-locales. El cotejo posterior figura en seguridad. No hubo despliegue.
+locales. El despliegue posterior y su cotejo figuran en seguridad.
 
 ## Sesión 09 · Reto 2 · Benchmark reproducible
 
@@ -2536,9 +2536,7 @@ una credencial privilegiada que exigiera rotar o reescribir el historial.
 
 Se mantuvieron los registros fuera de Git. El taller y los retos no acreditan
 por sí solos la sustentación. La captura del Panel en debug no reemplaza la
-medición en modo profile. Se mantienen abiertas la revisión por pares, la
-verificación autorizada de reglas publicadas, la comprobación de restricciones de API
-y la declaración personal del estudiante.
+medición en modo profile. El cierre posterior documenta la revisión por pares, el cotejo de reglas y el alcance de la inspección de API. La declaración personal corresponde al estudiante.
 
 Resultado de instalación: APK debug normal compilado en 35.9 s y actualizado mediante ADB con -r en Pixel_4. Se comprobó el paquete y se conservó la fecha de primera instalación. Gradle y AVD detenidos. Las validaciones personales de release y revisión D5 continúan pendientes.
 
@@ -2566,9 +2564,9 @@ La revisión del 27/12/2026 sobre `fe16bd641f81cb66c85fc57fac41a1d77f944852` fue
 |---|---|---|
 | R-01 media | StateError escapaba de on Exception. La edición sintética quedaba en 99 con sincronización activa, ignoraba datos posteriores y fallaba una segunda restauración. El Panel descartaba el resumen. | WalletException en mapeador y repositorios. MovementsBloc separa datos confirmados y pendientes, serializa ediciones y descarta respuestas de otra sesión. TrashPage bloquea por ID y DashboardPage conserva el resumen ante escritura fallida. Siete casos en test/revision_cierre_test.dart con repositorios en memoria, incluidos rechazo, recuperación, concurrencia, sesión y restauración. |
 | R-02 media | La lista anidada con shrinkWrap medía todas las filas. | WalletHomePage usa CustomScrollView y SliverList con claves e índices por ID y privacidad compartida. En 800 × 1600 a escala 1, 500 → 12 filas iniciales, 488 menos (97,6 %). Se comprobó desplazamiento, presencia de acciones, búsqueda, privacidad y filtro. Medición de widgets, sin estimar FPS. |
-| R-03 baja | El propietario podía guardar campos arbitrarios en users/{uid}. Terceros y anónimos estaban bloqueados. | firestore.rules deniega el padre. rules-tests/firestore.rules.test.mjs verifica aislamiento, transacciones, límites y autoría en demo. Despliegue pendiente. |
+| R-03 baja | El propietario podía guardar campos arbitrarios en users/{uid}. Terceros y anónimos estaban bloqueados. | firestore.rules deniega el padre. rules-tests/firestore.rules.test.mjs verifica aislamiento, transacciones, límites y autoría en demo. El autor desplegó la corrección en producción. |
 
-**Estado de cada hallazgo: Corregido, pendiente de nueva verificación por la revisora.**
+**Cierre de la sesión 09.** Se conserva la revisión inicial por pares. El autor validó las correcciones de R-01, R-02 y R-03 con pruebas de regresión y decidió cerrar la sesión sin solicitar una segunda revisión independiente. La revisora evaluó únicamente la versión original.
 Las pruebas de la revisora detectan defectos en la versión original. Para repetir el contraste ejecutar
 `flutter test --concurrency=1 test/revision_cierre_test.dart` y
 `firebase emulators:exec --project demo-wallet-unsaac-s5-rules --only firestore 'npm --prefix rules-tests test'`
@@ -2587,4 +2585,10 @@ El APK normal se actualizó mediante ADB en Pixel_4. Se verificó pe.edu.unsaac.
 
 ### Inspección visual del autor en Pixel_4
 
-El autor revisó Billetera y Panel y confirmó que se conservaron los saldos y los 11 movimientos financieros. R-01, R-02 y R-03 siguen pendientes de nueva verificación independiente por la revisora.
+El autor revisó Billetera y Panel y confirmó que se conservaron los saldos y los 11 movimientos financieros.
+
+### Despliegue de R-03 y comprobación del Panel
+
+El autor desplegó en producción las reglas corregidas de Firestore tras aprobar las 23 pruebas del emulador. Firebase CLI informó `Deploy complete!` y devolvió código 0. La copia obtenida de la consola coincidió con `firestore.rules` en contenido y SHA-256. El [informe de seguridad](docs/seguridad.md) detalla el cambio y su alcance.
+
+Después del despliegue, el autor comprobó visualmente los saldos, los totales y los 11 movimientos del Panel sin errores de permisos visibles. La comprobación se limitó a visualizar los datos. No se hicieron escrituras ni se descartó el uso de la caché local.

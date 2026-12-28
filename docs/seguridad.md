@@ -1,7 +1,7 @@
 # Seguridad y revisión D5 · Sesión 09
 
 Alcance: inspección estática local de reglas, aplicación y archivos Git.
-No se hizo lectura administrativa del proyecto activo ni despliegue. La comparación manual posterior se documenta al final.
+La inspección inicial fue local. El despliegue posterior del autor y la comparación manual se documentan al final.
 
 | Control | Evidencia y acción |
 | --- | --- |
@@ -79,7 +79,7 @@ comprobar estos controles antes de distribuir. Si se evidencia un secreto o uso
 indebido, detener publicación, revocar o restringir en origen, sustituir,
 comprobar el rechazo anterior y revisar auditoría. No incluir el valor en
 incidencias. Reescribir historial requiere coordinación y autorización específica.
-No se rotaron claves ni se alteró producción.
+Durante la auditoría inicial se conservaron las claves y la configuración de producción.
 
 ## Actualización de evidencias y revisión independiente
 
@@ -87,15 +87,15 @@ El perfilado Android físico ya dispone de dos trazas y capturas alternativas
 [analizadas en el informe](informe_rendimiento.md). Se omitió 04_devtools.png
 por exponer el token de conexión de VM Service. Las trazas se mantienen privadas.
 
-La revisión independiente del 27/12 confirmó R-01 a R-03. Los tres riesgos iniciales de Codex se mantienen diferenciados de esos hallazgos. Quedan la nueva comprobación de las correcciones y la declaración personal de IA.
+La revisión independiente del 27/12 confirmó R-01 a R-03. Los tres riesgos iniciales de Codex se mantienen diferenciados de esos hallazgos. El autor validó las correcciones mediante pruebas de regresión y decidió prescindir de una segunda revisión independiente. Se conserva el informe inicial de la revisora. La declaración personal de IA corresponde al estudiante.
 
 ### Inspección manual del titular · Firebase
 
 La copia de consola coincide byte a byte con las reglas anteriores al cierre (SHA-256 `9865dcae40c0d5416749443d7082cee63c1e5ee1ff21a0c72afbfef2c685253c`). Según las evidencias del titular, está habilitado correo y contraseña y se registró Android con paquete pe.edu.unsaac.wallet_unsaac. No se observaron huellas SHA-1 ni SHA-256 en Firebase. La clave Android admite 25 API sin restricción de aplicación. De las 12 cuotas y límites de Identity Toolkit mostrados, ninguno superaba el 90 % en el valor actual ni en los siete días visibles. El alcance excluye una auditoría completa de IAM y de otras claves. Evaluar restricciones de paquete, firma y API en un entorno de prueba antes de cualquier cambio autorizado.
 
-### R-03 · Cambio exclusivamente local
+### R-03 · Corregido localmente, probado en emulador y desplegado en producción
 
-La autenticación y el perfil utilizan Firebase Auth. El repositorio usa users/{uid} como ruta hacia transactions. La revisión de código, scripts, pruebas y documentación no identificó un consumidor de campos del documento padre. Se rechazan incluso lecturas y escrituras del propietario sobre el padre. Las transacciones conservan aislamiento, auditoría, borrado lógico y restauración. La copia desplegada corresponde al estado previo. No se desplegaron reglas ni se modificó la consola. Antes de un despliegue autorizado, comprobar clientes externos y repetir el cotejo.
+La autenticación y el perfil utilizan Firebase Auth. El repositorio usa users/{uid} como ruta hacia transactions. La revisión de código, scripts, pruebas y documentación no identificó un consumidor de campos del documento padre. Se rechazan incluso lecturas y escrituras del propietario sobre el padre. Las transacciones conservan aislamiento, auditoría, borrado lógico y restauración. El cotejo cubre la versión publicada por el autor. La compatibilidad de clientes externos queda fuera de esta comprobación.
 
 ### Respaldo Android
 
@@ -106,3 +106,11 @@ El manifiesto principal omite allowBackup y reglas explícitas de extracción. S
 Se ejecutaron 23 pruebas con el emulador local demo, incluidas las 12 existentes. Los 11 casos adicionales cubren el padre, la operación permitida en la subcolección, monto cero o superior a un millón, título de 121 caracteres, categoría de 61 y autor o marcas de auditoría falsificadas. Todos pasaron. El emulador se detuvo al concluir.
 
 La política de respaldo es una recomendación derivada de la inspección local. Las capturas de consola corresponden a una fecha y una clave concretas. El cotejo queda limitado a la copia facilitada, sin nueva consulta administrativa.
+
+### Cotejo del despliegue de R-03
+
+El registro privado confirma que Firebase CLI compiló y publicó las reglas de Firestore y terminó con `Deploy complete!`. La captura 08 acredita el código de salida 0. La captura 09 muestra la regla que deniega el acceso al documento padre. La única diferencia respecto de la copia anterior es la sustitución de `if owns(uid)` por `if false` para leer, crear y actualizar ese documento. El borrado ya estaba denegado. Las reglas de la subcolección permanecen idénticas.
+
+La comparación textual y byte a byte de la copia corregida de producción con `firestore.rules` confirmó la coincidencia que muestra la captura 10. Ambos archivos tienen SHA-256 `b3f1fb8617f73e797adcd8a1e263964e067c6019c5b6e098617e1fcc1fed2515`.
+
+La captura 11 muestra el Panel para todos los movimientos de todo el período tras el despliegue. El autor confirmó los importes y los 11 movimientos sin errores de permisos visibles. No realizó escrituras durante esta inspección. La pantalla pudo usar datos en caché. Por tanto, la inspección no acredita una lectura nueva del servidor ni valida escrituras en producción. Los casos de autorización y rechazo se probaron en el emulador.
