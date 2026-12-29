@@ -14,8 +14,8 @@ printf 'storeFile=%s\nkeyAlias=temporal\nstorePassword=%s\nkeyPassword=%s\n' "$t
 set +C
 keytool -exportcert -alias temporal -keystore "$tmp/ci.jks" -storepass:env CI_PASS > "$tmp/expected.der"
 unset CI_PASS
-flutter build appbundle --release --dart-define=WALLET_CI=true --obfuscate --split-debug-info="$tmp/symbols"
-aab=build/app/outputs/bundle/release/app-release.aab
+flutter build appbundle --release --flavor dev --dart-define=APP_ENV=dev --obfuscate --split-debug-info="$tmp/symbols"
+aab=build/app/outputs/bundle/devRelease/app-dev-release.aab
 export LC_ALL=C
 jarsigner -verify "$aab" > "$tmp/verification"
 grep -q 'jar verified' "$tmp/verification"

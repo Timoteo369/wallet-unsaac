@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.1'
@@ -26,6 +26,7 @@ jobs:
       - name: Preparar herramientas del clon
         run: |
           set -eu
+          flutter config --jdk-dir "$JAVA_HOME"
           flutter pub get
           mkdir -p "$RUNNER_TEMP/wrapper"
           cd "$RUNNER_TEMP/wrapper"

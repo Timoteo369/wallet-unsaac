@@ -1,6 +1,9 @@
+import 'package:flutter/services.dart' show appFlavor;
+import 'package:wallet_unsaac/core/config/environment.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:wallet_unsaac/app.dart';
+import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/config/firebase_bootstrap.dart';
 import 'package:wallet_unsaac/core/theme/theme_storage.dart';
 
@@ -32,8 +35,27 @@ Future<void> main() async {
   }
 
   // 4. Inicializar Firebase.
-  // Si no está configurado, la aplicación puede usar datos locales.
-  final firebaseStatus = await FirebaseBootstrap.initialize();
+  final FirebaseStatus firebaseStatus;
+  try {
+    final environment = Environment.resolve(
+      appFlavor,
+      const String.fromEnvironment('APP_ENV'),
+    );
+    firebaseStatus = await FirebaseBootstrap.initialize(environment);
+  } on Exception {
+    runApp(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Text(
+              'Configuración inválida. Verifica flavor, APP_ENV y Firebase.',
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
 
   // 5. Ejecutar Wallet UNSAAC con el tema recuperado.
   runApp(

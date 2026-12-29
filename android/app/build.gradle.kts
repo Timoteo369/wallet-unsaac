@@ -6,7 +6,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-if (System.getenv("WALLET_CI") != "true") {
+val prodRequested = gradle.startParameter.taskNames.any { it.contains("Prod", ignoreCase = true) }
+if (prodRequested) {
+    require(System.getenv("WALLET_CI") != "true") { "CI solo admite DEV" }
+    val configFile = file("google-services.json")
+    require(configFile.isFile) { "PROD necesita la configuración Android autorizada" }
+    val config = groovy.json.JsonSlurper().parse(configFile) as Map<*, *>
+    val projectInfo = config["project_info"] as Map<*, *>
+    require(projectInfo["project_id"] == "wallet-unsaac-fc514") { "Proyecto Firebase no autorizado" }
     apply(plugin = "com.google.gms.google-services")
 }
 
@@ -21,6 +28,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
+    buildFeatures { resValues = true }
     namespace = "pe.edu.unsaac.wallet_unsaac"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -36,6 +44,19 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    flavorDimensions += "entorno"
+    productFlavors {
+        create("dev") {
+            dimension = "entorno"
+            applicationIdSuffix = ".dev"
+            resValue("string", "wallet_name", "Wallet UNSAAC DEV")
+        }
+        create("prod") {
+            dimension = "entorno"
+            resValue("string", "wallet_name", "Wallet UNSAAC")
+        }
     }
 
     // Configuracion de firma para distribucion.

@@ -2791,3 +2791,7 @@ La intervención de Codex en los complementos se realizó después del taller or
 ### Sesión 10 · Reto 2
 
 [Android aislado](docs/ci.md) ejecuta análisis, suite secuencial y compilación temporal de validación. Consultar Actions por SHA para distinguir resultados del runner y registros locales.
+
+### Sesión 10 · Reto 3
+
+[Guía de variantes](docs/entornos.md). Usar `--flavor dev --dart-define=APP_ENV=dev` para ejemplos en memoria o `--flavor prod --dart-define=APP_ENV=prod` para el entorno conectado de Android. Los comandos de compilación de las secciones anteriores son históricos.
