@@ -2764,7 +2764,7 @@ git diff --check
 
 ### Evidencias y alcance
 
-Se conservaron 28 capturas PNG y los registros técnicos
+Se conservaron 30 capturas PNG y los registros técnicos
 fuera del repositorio, en evidencias_sesion_10/taller.
 
 No se publican contraseñas, keystores, registros privados
@@ -2779,3 +2779,11 @@ La implementación se realizó manualmente por el estudiante,
 con asistencia de ChatGPT para la orientación técnica,
 los comandos, la configuración y la documentación,
 sin utilizar Codex durante este taller.
+
+### Sesión 10 · Reto 1 y complemento del taller
+
+[Preparación para Play](docs/publicacion.md) y [lista E4](docs/checklist_publicacion.md).
+La numeración se cotejó con las imágenes privadas. PF-01 corresponde a 16–17, PF-02 a 18,
+PF-03 a 19, PF-04 a 20–21, PF-05 a 22–23, PF-06 a 24–25, PF-07 a 26 y PF-08 a 27–28.
+El conjunto de 30 también incluye validación y publicación del taller en Git.
+La intervención de Codex en los complementos se realizó después del taller original.
