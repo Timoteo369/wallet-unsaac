@@ -1,0 +1,45 @@
+name: Android aislado
+on:
+  push:
+    branches: [sesion-10-reto-2, sesion-10-reto-3, sesion-10-cierre]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      WALLET_CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Preparar herramientas del clon
+        run: |
+          set -eu
+          flutter pub get
+          mkdir -p "$RUNNER_TEMP/wrapper"
+          cd "$RUNNER_TEMP/wrapper"
+          touch settings.gradle
+          gradle --no-daemon wrapper --gradle-version 9.5.0
+          cp gradlew "$GITHUB_WORKSPACE/android/"
+          cp gradle/wrapper/gradle-wrapper.jar "$GITHUB_WORKSPACE/android/gradle/wrapper/"
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub --concurrency=1 --reporter expanded
+      - name: Construir y comprobar el certificado temporal
+        run: bash .github/validar.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: control-android
+          path: control-ci.txt
+          if-no-files-found: error
+          retention-days: 3

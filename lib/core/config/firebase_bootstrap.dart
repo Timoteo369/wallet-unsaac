@@ -22,6 +22,9 @@ abstract final class FirebaseBootstrap {
   }
 
   static Future<FirebaseStatus> initialize() async {
+    if (const bool.fromEnvironment('WALLET_CI')) {
+      return const FirebaseStatus.notConfigured();
+    }
     if (!isConfigured) {
       return const FirebaseStatus.notConfigured();
     }

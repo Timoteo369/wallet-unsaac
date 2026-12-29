@@ -2,8 +2,12 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+if (System.getenv("WALLET_CI") != "true") {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 // Cargar las credenciales privadas de firma.

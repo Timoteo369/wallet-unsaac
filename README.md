@@ -2787,3 +2787,7 @@ La numeración se cotejó con las imágenes privadas. PF-01 corresponde a 16–1
 PF-03 a 19, PF-04 a 20–21, PF-05 a 22–23, PF-06 a 24–25, PF-07 a 26 y PF-08 a 27–28.
 El conjunto de 30 también incluye validación y publicación del taller en Git.
 La intervención de Codex en los complementos se realizó después del taller original.
+
+### Sesión 10 · Reto 2
+
+[Android aislado](docs/ci.md) ejecuta análisis, suite secuencial y compilación temporal de validación. Consultar Actions por SHA para distinguir resultados del runner y registros locales.
