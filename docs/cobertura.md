@@ -47,3 +47,18 @@ plataforma. El reporte privado permite localizar DA con contador cero.
 | trash_page.dart | 36 | 41 | 87.80 % |
 
 Los ocho casos de revisión se incluyen en la suite. La revisora no volvió a medir cobertura. Se conservan los límites del informe base.
+
+## Sesión 10 · Validación de cierre Android por variantes
+
+348 pruebas Flutter de anfitrión aprobadas en 2:11. El cálculo se basa en registros DA únicos por archivo y línea, sin exclusiones añadidas. El emulador de reglas es una comprobación aparte.
+
+| Módulo | Cubiertas | Instrumentadas | Cobertura |
+|---|---:|---:|---:|
+| Global | 2780 | 3162 | 87.92 % |
+| Núcleo y arranque | 323 | 342 | 94.44 % |
+| auth | 469 | 565 | 83.01 % |
+| dashboard | 526 | 540 | 97.41 % |
+| exchange | 85 | 89 | 95.51 % |
+| service_access | 67 | 70 | 95.71 % |
+| wallet | 1153 | 1389 | 83.01 % |
+| weather | 157 | 167 | 94.01 % |

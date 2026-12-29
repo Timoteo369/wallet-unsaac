@@ -1,5 +1,5 @@
 
-# Wallet UNSAAC — Sesiones 01 a 09
+# Wallet UNSAAC — Sesiones 01 a 10
 
 Aplicación de finanzas personales desarrollada para el curso **Desarrollo de Software II (IF616BIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas de la Universidad Nacional de San Antonio Abad del Cusco (UNSAAC).
 
@@ -12,7 +12,7 @@ servicios REST, Panel financiero, pruebas, perfilado y revisión de seguridad. E
 
 **Autor:** Timoteo Quispe Merma
 **Código universitario:** 224874
-**Referencia publicada:** `sesion-09-reto-3` · **Cierre local:** `sesion-09-cierre`
+**Rama E4:** `sesion-10-cierre` · **Base del taller:** `sesion-10`
 
 
 ## 1. Estado del proyecto
@@ -25,7 +25,7 @@ servicios REST, Panel financiero, pruebas, perfilado y revisión de seguridad. E
 | Android Gradle Plugin | 9.3.1 |
 | Kotlin Gradle Plugin | 2.4.20 |
 | `flutter analyze` | Sin observaciones |
-| `flutter test --no-pub` | 340 aprobadas, 0 fallidas (cierre S9) |
+| `flutter test --no-pub` | 348 aprobadas, 0 fallidas · cobertura 87,92 % |
 | Reglas con Firebase Emulator Suite | 23 aprobadas, 0 fallidas en demo |
 | Compilación Android | Ver resultado del cierre al final |
 | Plataforma verificada | Android, emulador Pixel 4 |
@@ -71,12 +71,14 @@ El proyecto fue desarrollado y verificado en Arch Linux con Visual Studio Code.
 
 ## 4. Instalación y ejecución
 
+Para la entrega Android S10 seguir el [manual técnico](docs/manual_tecnico.md) para preparar el Gradle Wrapper y la [guía DEV/PROD](docs/entornos.md) antes de usar un equipo autorizado. Las instrucciones de versiones anteriores corresponden a su rama original.
+
 Clonar el repositorio:
 
 ```bash
 git clone https://github.com/Timoteo369/wallet-unsaac.git
 cd wallet-unsaac
-git switch sesion-09-reto-3
+git switch sesion-10-cierre
 ```
 
 Instalar las dependencias:
@@ -107,13 +109,13 @@ Ejecutar en Android:
 
 ```bash
 flutter devices
-flutter run
+flutter run --flavor dev --dart-define=APP_ENV=dev
 ```
 
 Generar un APK de depuración:
 
 ```bash
-flutter build apk --debug
+flutter build apk --debug --flavor dev --dart-define=APP_ENV=dev
 ```
 
 El APK generado se encuentra en:
@@ -2795,3 +2797,34 @@ La intervención de Codex en los complementos se realizó después del taller or
 ### Sesión 10 · Reto 3
 
 [Guía de variantes](docs/entornos.md). Usar `--flavor dev --dart-define=APP_ENV=dev` para ejemplos en memoria o `--flavor prod --dart-define=APP_ENV=prod` para el entorno conectado de Android. Los comandos de compilación de las secciones anteriores son históricos.
+
+## Entrega E4 · Sesión 10 · Wallet UNSAAC
+
+**Versión Android 10.0.0+10.** [Código del cierre](https://github.com/Timoteo369/wallet-unsaac/tree/sesion-10-cierre) · [Validación Android](https://github.com/Timoteo369/wallet-unsaac/actions/workflows/android.yml).
+
+| Para preparar la entrega | Consultar |
+|---|---|
+| Usar la aplicación y practicar con datos de prueba | [Manual de usuario](docs/manual_usuario.md) |
+| Explicar el diseño, firmar y comprobar la integridad | [Manual técnico y defensa](docs/manual_tecnico.md) |
+| Seleccionar paquetes y reproducir compilaciones | [DEV y PROD](docs/entornos.md) · [CI](docs/ci.md) |
+| Preparar publicación y privacidad | [Ficha de Play](docs/publicacion.md) · [Checklist](docs/checklist_publicacion.md) |
+| Ensayar la demostración | [Guion de 4:20](docs/guion_video.md) · [Póster y QR](docs/poster.md) |
+
+La carpeta privada contigua evidencias_sesion_10 conserva los registros del taller y las validaciones en directorios de cada reto. Para el AAB de distribución revisar el subdirectorio prod del intento final del reto 3. Los comandos actuales están en docs/entornos.md. El estudiante entregará el AAB al docente por un canal privado aprobado. No se dispone de enlace de pista interna. Las capturas de demostración con información ficticia y el enlace de grabación se incorporarán tras revisión personal.
+
+Una diferencia de identificador evita que Android trate dos variantes como actualizaciones de la misma aplicación. El aislamiento también depende de seleccionar bien SDK y repositorios. La inspección de recursos y de código compilado reveló una referencia sobrante en DEV por lo que se reforzó la selección en compilación. Otra lección del taller es que validar la firma exige cotejar el certificado.
+
+**Asistencia de IA.** Codex intervino después del taller para revisar el material, redactar la ficha, preparar gráficos desde recursos existentes, programar CI y flavors, añadir pruebas, compilar, auditar artefactos, generar el QR, preparar manuales y publicar las ramas autorizadas. El estudiante debe revisar los textos y el código, explicar personalmente sus decisiones, confirmar el respaldo y completar las evidencias visuales.
+
+### Resultados de la entrega local
+
+| Contraste | Evidencia comprobada |
+|---|---|
+| Suite Flutter | 348 pruebas sin fallos y [87,92 % de líneas cubiertas](docs/cobertura.md) en el cierre. Se mantienen las 340 del taller y ocho nuevas de configuración |
+| Firestore | 23 aprobadas en proyecto demo, 0 fallidas. Sin cambios de producción |
+| Distribución Android | APK DEV y PROD con ID y etiqueta separados. AAB PROD ofuscado y APK universal verificados con el certificado de distribución |
+| Taller | Ocho comprobaciones del estudiante en release anteriores al cambio de variantes. Las 30 imágenes permanecen en privado |
+| Integración continua | [Ejecución inicial](https://github.com/Timoteo369/wallet-unsaac/actions/runs/52621824178) con análisis y pruebas correctos y fallo de lint en Java 17. [Ejecución de variantes con Java 21](https://github.com/Timoteo369/wallet-unsaac/actions/runs/52624019389). Consultar el resultado final de cada SHA en Actions |
+| Alcance | Pago y registro detenidos. Quedan las comprobaciones visuales en el teléfono, el respaldo externo, los formularios de Play y la entrega personal |
+
+**Inventario privado reproducible.** Desde la raíz, el directorio `../evidencias_sesion_10/reto_3/validacion-final10` contiene `dev/app.apk`, `prod/app.apk`, `prod/prod.aab`, `prod/universal.apk` y `sha.log`. No compartir el árbol completo. Conservar símbolos fuera de la entrega ordinaria. Las rutas de taller y prevalidación designan compilaciones anteriores. Los PNG destinados a la ficha se encuentran en [docs/play](docs/play).

@@ -50,3 +50,16 @@ Flutter 3.50.1 y Dart 3.14.0. En 97,455 s se ejecutó
 El AAB adicional conserva la versión local 10.0.0+10 y los símbolos ARM, ARM64 y x64 en privado. Bundletool 1.18.2 de [Google](https://github.com/google/bundletool/releases/tag/1.18.2) validó la estructura. El manifest indica pe.edu.unsaac.wallet_unsaac, código 10, mínimo 24 y objetivo 36. Jarsigner y apksigner verificaron el paquete y el APK universal extraído de build-apks en modo universal. Sus certificados coincidieron con el del almacén release. La instalación del universal está pendiente.
 
 El entorno de compilación utilizó OpenJDK 25.0.4.1. AAB de 54 490 121 bytes y APK universal de 53 953 095 bytes. El inventario privado sha.log permite cotejar ambos y el archivo APKS. Conservar los símbolos con el identificador de la compilación y no intercambiarlos entre builds.
+
+## Datos que debe completar el responsable
+
+| Elemento de la ficha | Acción de revisión |
+|---|---|
+| Responsable y soporte | [Nombre del titular autorizado] · [correo de soporte verificado] |
+| Privacidad | [URL HTTPS pública y accesible de la política aprobada] |
+| Eliminación | [Canal web de solicitud] y mecanismo en la aplicación. Definir verificación de titular, alcance, excepciones y plazo |
+| Acceso del equipo de Play | [Instrucciones de revisión con entorno sintético autorizado]. Nunca enviar cuentas reales |
+| Calendario | Registrar envío, solicitud de corrección, aprobación y acceso del primer evaluador en UTC al producirse cada hito |
+| Coste | El estudiante no abrió la cuenta ni pagó la tarifa. Los tiempos de revisión siguen sin medirse |
+
+El piloto debe usar una configuración aprobada que separe los datos de prueba del historial de los usuarios. Revisar las políticas de [funciones financieras](https://support.google.com/googleplay/android-developer/answer/13849271) y la [eliminación de cuentas](https://support.google.com/googleplay/android-developer/answer/13327111) en el momento de preparar la cuenta. Contrastar el presupuesto personal con los formularios que muestre Play Console. La categoría de la ficha por sí sola no resuelve la declaración financiera.

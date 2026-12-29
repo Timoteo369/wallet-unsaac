@@ -17,3 +17,13 @@ El pipeline pasa a compilar exclusivamente bundleDevRelease con APP_ENV=dev. WAL
 ### Diagnóstico de la ejecución inicial
 
 [Acciones del reto 2](https://github.com/Timoteo369/wallet-unsaac/actions/runs/52621824178) concluyó con fallo tras 11 min 7 s. El análisis estático y las 340 pruebas pasaron en el runner. Gradle falló en firebase_core:lintVitalAnalyzeRelease con NoSuchMethodError al invocar List.removeLast desde el analizador de documentación Kotlin. No se generó el artefacto de control. El clon local había compilado con JBR 25. El reto 3 eleva el runtime de CI desde Temurin 17 a 21, fija Flutter al JDK seleccionado y conserva los destinos de bytecode en 17. No se desactiva lint ni se excluyen plugins.
+
+## Seguimiento remoto
+
+| Referencia | Registro |
+|---|---|
+| Reto 2 | [52621824178](https://github.com/Timoteo369/wallet-unsaac/actions/runs/52621824178) · análisis y 340 pruebas correctas. Falló el build remoto en lint |
+| Reto 3 | [52624019389](https://github.com/Timoteo369/wallet-unsaac/actions/runs/52624019389) · trabajo lanzado con Temurin 21 y flavor DEV. Ver resultado del runner por SHA |
+| Cierre | [Ejecuciones por rama](https://github.com/Timoteo369/wallet-unsaac/actions?query=branch%3Asesion-10-cierre) |
+
+Para verificar una ejecución concreta usar `gh run view ID --repo Timoteo369/wallet-unsaac --json headSha,startedAt,updatedAt,status,conclusion,jobs` y cotejar headSha con el SHA remarcado en la entrega. Consultar la salida final de flutter test en el paso correspondiente. Solo se espera descargar control-android si el trabajo termina correctamente.
